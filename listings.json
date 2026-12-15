@@ -3,6 +3,7 @@
     "listing": "/index.html",
     "items": [
       "/posts/bias-variance/index.html",
+      "/posts/time-series-autocorrelation/index.html",
       "/posts/time-series-trend-seasonality/index.html"
     ]
   }
