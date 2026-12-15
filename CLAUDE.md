@@ -1,22 +1,48 @@
 # CLAUDE.md
 
-Blog explaining the math behind machine learning, one topic per post. See README.md for tools and layout.
+**No Magic, Just Math**: a blog explaining the math behind machine learning, one idea per post, with hand-drawn pictures. See README.md for tools, layout and publishing.
 
 ## Who reads it
 
-Curious people who know high-school algebra but not linear algebra or calculus notation. Write for them, not for ML engineers.
+Curious people who know high-school algebra but not linear algebra or calculus notation. Write for them, not for ML engineers. Explain every term the first time it appears.
+
+## Philosophy
+
+1. **One idea per post.** Each post answers one question. If it needs another idea the reader may not know, give a two-line reminder or make that idea its own post; no detours.
+2. **Intuition before notation.** Story or everyday situation → picture → plain words → math → example by hand → see it in action. Never a formula before the reader knows what it is for.
+3. **Every key idea gets a picture.** A post isn't finished until each important idea has a visual, and each visual explains something; none are decoration.
+4. **One running example.** One small, concrete situation carries the whole post, with numbers small enough to check with a pencil.
+5. **Honest.** Every number in the text comes from the code that draws the figures. Analogies say where they break. No "it can be shown that…".
+6. **Short beats complete.** Aim for about a 10-minute read. Optional depth (proofs, side notes) goes in collapsible callouts (`collapse="true"`). If a topic needs more than that, split it into two posts.
+
+## Workflow for a new post
+
+1. The user gives a topic.
+2. **Plan before writing any prose.** Copy `posts/_template/` to `posts/<topic-slug>/` and fill in `_plan.md` (the leading `_` keeps it off the site). The plan covers:
+   - the one sentence the reader should remember
+   - what the reader must already know (and which earlier post covers it)
+   - the running example
+   - every visual: what it shows, why it helps, static or interactive
+   - the example worked by hand, with its actual numbers
+   - what is deliberately left out
+   - the section outline
+3. **Stop and let the user review the plan.** Do not start the post until they agree.
+4. Write the post, render it, look at every figure, and check every number in the text against the code's output.
+5. The user reviews; publish only when they say so (steps in README.md). New posts start with `draft: true`.
 
 ## How posts are written
 
-- Picture and plain words first, symbols second. Never introduce a formula before the reader knows what it is for.
+- Follow the section order in `posts/_template/index.qmd`.
 - Define every symbol right before its first use, in words.
 - After each equation, one line saying in plain words what it just said.
 - Work at least one example by hand with small numbers.
-- Follow the section order in `posts/_template/index.qmd`.
 
 ## Visuals
 
 - All images should look hand-drawn.
-- Diagrams: Excalidraw, saved as `*.excalidraw.svg` inside the post's folder (editable and embeddable).
-- Plots: matplotlib wrapped in `figures.sketch.sketch()` (xkcd mode with the shared pen colours). Do not use default-style matplotlib.
+- **Static by default.**
+  - Plots: matplotlib wrapped in `figures.sketch.sketch()` (xkcd mode with the shared pen colours). Do not use default-style matplotlib.
+  - Diagrams: Excalidraw, saved as `*.excalidraw.svg` inside the post's folder (editable and embeddable).
+- **Interactive when the point is "turn this knob and see what happens":** at most one or two per post, using Quarto's built-in Observable JS (`{ojs}` cells), which runs in the reader's browser on the static site. Keep the hand-drawn look. The first interactive post sets the pattern; record it here.
+- No animations for now.
 - Images live next to the post that uses them; only shared images go in `assets/`.
