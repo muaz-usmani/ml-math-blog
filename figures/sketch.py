@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib import font_manager
 
 # Muted "marker pen" colours, roughly matching Excalidraw's defaults so plots
 # and diagrams look like they came from the same notebook.
@@ -26,6 +27,11 @@ PENS = ["#1e1e1e", "#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5"]
 def sketch(scale: float = 1.0, length: float = 100, randomness: float = 2):
     """Draw everything inside this block with wobbly, hand-drawn lines."""
     with plt.xkcd(scale=scale, length=length, randomness=randomness):
+        # xkcd mode lists several handwriting fonts; keep only the installed
+        # ones, otherwise matplotlib prints a "findfont" warning per missing font.
+        installed = {f.name for f in font_manager.fontManager.ttflist}
+        hand = [f for f in plt.rcParams["font.family"] if f in installed]
+        plt.rcParams["font.family"] = hand or ["sans-serif"]
         plt.rcParams["axes.prop_cycle"] = plt.cycler(color=PENS)
         plt.rcParams["figure.facecolor"] = "white"
         plt.rcParams["axes.spines.top"] = False

@@ -1,0 +1,591 @@
+---
+title: "Bias vs. variance: is your model too stiff or too jumpy?"
+description: "How to tell whether a model is underfitting or overfitting, and what to do about each, worked out with a pencil and twelve plants."
+date: 2026-12-15
+categories: [model-evaluation, fundamentals]
+draft: true
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup: the made-up plant experiment used in every figure"
+import sys; sys.path.insert(0, "../..")
+import numpy as np
+import matplotlib.pyplot as plt
+from numpy.polynomial import Polynomial
+from figures.sketch import sketch
+
+def true_height(water):
+    """The real pattern f(x): average height (cm) of a plant given this much
+    water (litres per week). Made up for this post; in real life nobody
+    hands you this."""
+    return 4 + 26 * (water / 4) * np.exp(1 - water / 4)
+
+NOISE_SD = 3.0   # typical size of one plant's luck, in cm (so sigma^2 = 9)
+
+def grow_plants(n, rng):
+    """One run of the experiment: n plants watered from 1 to 10 litres a week,
+    roughly evenly spaced. Returns (water, measured height)."""
+    step = 9 / (n - 1)
+    water = np.linspace(1, 10, n) + rng.uniform(-0.3, 0.3, n) * step
+    height = true_height(water) + rng.normal(0, NOISE_SD, n)
+    return water, height
+
+def fit_rule(water, height, degree):
+    """Set the dials of a polynomial rule so its training error is as small as possible."""
+    return Polynomial.fit(water, height, degree)
+
+def error(rule, water, height):
+    """Mean squared error: the average squared miss."""
+    return np.mean((rule(water) - height) ** 2)
+
+N_PLANTS = 12
+RULES = {"straight line": 1, "gentle curve": 3, "very bendy curve": 9}
+```
+
+## The question
+
+Imagine you grow 12 plants and give each one a different amount of water per
+week, from 1 to 10 litres. A month later you measure how tall each one is.
+Too little water and a plant stays small; too much and its roots rot, so it
+also stays small. Somewhere in the middle is best.
+
+Now you want a rule that predicts how tall a new plant will grow from how much
+water it gets. That is all a machine-learning model is: a rule fitted to
+examples. Here are three rules, each fitted to the same 12 plants:
+
+```{python}
+#| label: fig-three-fits
+#| fig-cap: "Three rules fitted to the same 12 plants. Left: too stiff to follow the hump. Right: so bendy it chases every dot. Middle: about right."
+rng = np.random.default_rng(3)
+water, height = grow_plants(N_PLANTS, rng)
+xs = np.linspace(water.min(), water.max(), 400)
+
+with sketch():
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.4), sharey=True)
+    for ax, (name, degree), colour in zip(axes, RULES.items(), ["#e03131", "#2f9e44", "#1971c2"]):
+        rule = fit_rule(water, height, degree)
+        ax.scatter(water, height, color="#1e1e1e", zorder=3, s=25)
+        ax.plot(xs, rule(xs), color=colour, lw=2)
+        ax.set_title(name)
+        ax.set_xlabel("water (litres/week)")
+        ax.set_ylim(0, 45)
+    axes[0].set_ylabel("height (cm)")
+    plt.tight_layout()
+    plt.show()
+```
+
+The straight line misses the obvious hump: it is too simple for the pattern.
+That is called **underfitting**. The bendy curve passes through or right next
+to every dot, so on these 12 plants it looks nearly perfect. But look at what it
+predicts *between* the dots: a sudden spike just after 1 litre, and a deep dip
+just before 10 litres. Nothing about plants explains those; the curve is
+bending to hit a few unusually short or tall plants. That is called
+**overfitting**.
+
+With one input, you can just look at the picture. Real models often have
+hundreds of inputs, and nobody can draw that. So the question of this post is:
+
+**How do you tell whether a model is underfitting or overfitting without
+looking at a picture, and how do you fix each one?**
+
+The answer comes down to two kinds of mistake, called *bias* and *variance*.
+
+## The idea, without symbols
+
+Each measured height is part pattern and part luck. Every plant is a little
+different: its seed, its patch of soil, how much sun it caught. Call the luck
+part **noise**. A good rule learns the pattern and ignores the noise.
+
+Now a thought experiment. Suppose you could run the whole experiment again
+and again: 12 new plants each time, same watering plan. Each time you fit the
+rule again. Because the luck is different each time, you get a slightly
+different rule each time. A rule can go wrong in two ways:
+
+- **Bias: wrong in the same way every time.** The straight line can't bend,
+  so on every rerun it cuts through the hump the same way: too low in the
+  middle, too high at the ends. More reruns won't help. The mistake is built
+  into the shape of the rule.
+- **Variance: wrong in a different way every time.** The bendy curve has so
+  much freedom that it chases each plant's luck. Rerun the experiment, the
+  luck changes, and the curve changes a lot. Any one of these curves is
+  unreliable.
+
+Here is that thought experiment, done 20 times. The dashed black line is the
+true pattern, which I know only because I made the plants up:
+
+```{python}
+#| label: fig-many-fits
+#| fig-cap: "Each rule refitted on 20 reruns of the experiment. The straight lines agree with each other but all miss the hump (bias). The bendy curves are right on average but scatter wildly (variance)."
+rng = np.random.default_rng(11)
+xs = np.linspace(1, 10, 400)
+
+with sketch():
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.4), sharey=True)
+    for ax, (name, degree), colour in zip(axes, RULES.items(), ["#e03131", "#2f9e44", "#1971c2"]):
+        for _ in range(20):
+            water, height = grow_plants(N_PLANTS, rng)
+            ax.plot(xs, fit_rule(water, height, degree)(xs), color=colour, lw=1, alpha=0.45)
+        ax.plot(xs, true_height(xs), color="#1e1e1e", lw=2.5, ls="--")
+        ax.set_title(name)
+        ax.set_xlabel("water (litres/week)")
+        ax.set_ylim(0, 45)
+    axes[0].set_ylabel("height (cm)")
+    plt.tight_layout()
+    plt.show()
+```
+
+An analogy: try to trace the outline of a hill with a stiff ruler, then with
+a strand of cooked spaghetti. The ruler can't follow the hill at all (bias).
+The spaghetti follows the hill *and* every pebble on it, and lands differently
+each time you drop it (variance). What you want is a bendable wire: stiff
+enough to ignore the pebbles, flexible enough to follow the hill. The analogy
+breaks in one place: with real data you can't see which bumps are pebbles
+(noise) and which are the hill (pattern). Telling them apart is the whole job.
+
+Making a rule more flexible lowers its bias but raises its variance. Making it
+stiffer does the opposite. That is the **bias-variance trade-off**.
+
+### How to tell which problem you have
+
+In real life you can't rerun the experiment 20 times, and you don't know the
+true pattern. But you can do this: before fitting anything, set some of your
+plants aside. Fit the rule on the rest (the **training** plants), then test it
+on the plants you set aside (the **validation** plants), which it has never seen.
+That gives two scores:
+
+- **Training error:** how badly the rule does on the plants it learned from.
+- **Validation error:** how badly it does on plants it never saw.
+
+Training error always flatters the rule, because the rule was tuned on exactly
+those plants. Validation error is the honest score. Comparing the two tells
+you which problem you have:
+
+| What you see | Diagnosis |
+|---|---|
+| Training error high, validation error about as high | **Underfitting** (high bias): the rule can't even fit the plants it was shown |
+| Training error low, validation error much higher | **Overfitting** (high variance): the rule memorized its training plants, luck and all |
+| Both low and close together | About right |
+
+And each problem has its own fixes. The fixes for one tend to make the other
+worse:
+
+| Problem | What helps | What doesn't help |
+|---|---|---|
+| Underfitting | A more flexible rule. More informative inputs (also record sunlight, soil type). Loosening any limits on the rule. Training longer. | More of the same data: a ruler stays a ruler. |
+| Overfitting | More data. A simpler rule. Charging the rule a penalty for bending (*regularization*). Stopping training earlier. Averaging several rules. | A more flexible rule. |
+
+One more thing. Even the perfect rule can't predict a plant's luck, so
+validation error has a floor it can never go below. If you are already near
+that floor, no change to the rule will help. Only better measurements, or
+inputs that explain some of the "luck", can.
+
+::: {.callout-note title="In plain words"}
+Underfitting is being wrong the same way every time (bias). Overfitting is
+being wrong a different way every time (variance). Compare the error on data
+the model learned from with the error on data it never saw: both high means
+underfitting, a big gap means overfitting.
+:::
+
+## Now the math, one step at a time
+
+### The setup
+
+Start with what we measure:
+
+- $x$: how much water a plant got (litres per week).
+- $y$: how tall it grew (cm).
+- $f(x)$: the **true** average height of plants given $x$ litres. This is the
+  pattern. In real life nobody tells you $f$; for this post I made it up, so we
+  can check our work.
+- $\varepsilon$ (the Greek letter *epsilon*): one plant's luck, meaning how much taller
+  or shorter it grew than the average. Sometimes positive, sometimes negative,
+  zero on average.
+
+$$
+y = f(x) + \varepsilon
+$$
+
+*In words: a measured height is the pattern plus that plant's luck.*
+
+The rules in this post are polynomials. Write $\hat{y}$ (say "y-hat"; the hat
+means "estimate") for the rule's guess, and $w_0, w_1, w_2, \dots$ for numbers
+the fitting gets to choose. Think of them as dials:
+
+$$
+\hat{y} = w_0 + w_1 x + w_2 x^2 + \dots + w_d x^d
+$$
+
+*In words: the guess is built from $x$, $x^2$, $x^3$, and so on, each
+multiplied by its own dial.*
+
+$d$ is the highest power used, called the **degree**. It sets how bendy the
+rule can be: the straight line is degree 1 (two dials), the gentle curve is
+degree 3 (four dials), and the very bendy curve is degree 9 (ten dials).
+"Fitting" means turning the dials until the training error is as small as it
+can be.
+
+### Scoring a rule
+
+For one plant, the miss is $y - \hat{y}$: the true height minus the guess.
+We square it:
+
+$$
+(y - \hat{y})^2
+$$
+
+*In words: the miss, squared, so misses above and below both count as
+positive and big misses count extra.*
+
+A miss of 2 cm scores 4, a miss of −2 cm also scores 4, and a miss of 6 cm
+scores 36. To score a rule on $n$ plants, write $y_1$ for the first plant's
+height and $\hat{y}_1$ for the rule's guess for it, $y_2$ and $\hat{y}_2$ for
+the second plant, and so on. Then average the squared misses:
+
+$$
+\text{error} = \frac{(y_1 - \hat{y}_1)^2 + (y_2 - \hat{y}_2)^2 + \dots + (y_n - \hat{y}_n)^2}{n}
+$$
+
+*In words: the average squared miss over all $n$ plants.*
+
+This is called the **mean squared error**. Compute it on the training plants
+and you get the training error; compute it on the set-aside plants and you get
+the validation error.
+
+### Splitting the error into three parts
+
+Go back to the thought experiment: rerun the experiment many times, refit the
+rule each time, and each time ask it for a guess at the same watering amount
+$x$. You get a pile of different guesses $\hat{y}$. Write $m$ for the average
+of that pile.
+
+$$
+\text{bias} = m - f(x)
+$$
+
+*In words: how far the average guess sits from the truth.*
+
+$$
+\text{variance} = \text{average of } (\hat{y} - m)^2
+$$
+
+*In words: how far the guesses scatter around their own average. This is the jumpiness.*
+
+Finally, write $\sigma^2$ ("sigma squared") for the average of $\varepsilon^2$.
+
+$$
+\sigma^2 = \text{average of } \varepsilon^2
+$$
+
+*In words: how big the luck typically is, squared. No rule can predict it.*
+
+Now the main result. Pick a new plant, measure its height $y$, and compare it
+to a guess from a freshly fitted rule. On average over many reruns:
+
+$$
+\text{average of } (y - \hat{y})^2 = \text{bias}^2 + \text{variance} + \sigma^2
+$$
+
+*In words: the error you should expect on a new plant is exactly three things
+added up: being off on average, being jumpy, and luck.*
+
+Validation error is an estimate of the left-hand side, which is why it is the
+honest score. Training error is not, because the rule has already seen those
+plants and bent itself toward their luck. That is why a rule with high
+variance shows a big gap between the two.
+
+::: {.callout-tip title="Why the three parts add up (optional, only needs $(a+b)^2$)" collapse="true"}
+Leave out the luck first and compare the guess with the true pattern $f(x)$.
+Split the miss into two pieces by going through $m$:
+
+$$
+f(x) - \hat{y} = \underbrace{(f(x) - m)}_{a} + \underbrace{(m - \hat{y})}_{b}
+$$
+
+Squaring with $(a + b)^2 = a^2 + 2ab + b^2$ and averaging over many reruns:
+
+- $a$ is the same on every rerun (neither the truth nor the average guess
+  changes), so the average of $a^2$ is just $a^2$. Squaring removes the sign, so
+  that is $\text{bias}^2$.
+- The guesses average out to $m$, so $b = m - \hat{y}$ averages to zero. Since
+  $a$ is a fixed number, the average of $2ab$ is $2a \times 0 = 0$. The cross
+  term vanishes.
+- The average of $b^2$ is the variance, by definition.
+
+So the average of $(f(x) - \hat{y})^2$ is $\text{bias}^2 + \text{variance}$.
+Adding the new plant's luck works the same way. The luck $\varepsilon$ has
+nothing to do with the guess and averages to zero, so its cross term vanishes
+too, and it adds exactly $\sigma^2$.
+:::
+
+## Work one example by hand
+
+Pick one watering amount where the true average height is $f(x) = 20$ cm.
+Rerun the experiment four times and fit each of the three rules each time.
+Here are their guesses at this amount of water:
+
+| Rule | Run 1 | Run 2 | Run 3 | Run 4 |
+|---|---|---|---|---|
+| Straight line | 17 | 18 | 17 | 16 |
+| Gentle curve | 19 | 20 | 18 | 19 |
+| Very bendy curve | 24 | 16 | 22 | 18 |
+
+To keep the arithmetic small, compare each guess with the true value 20, not
+with a noisy measured height. That leaves out the $\sigma^2$ part, which
+would add the same amount to every rule anyway.
+
+**Straight line.**
+
+- Average guess: $m = (17 + 18 + 17 + 16) / 4 = 68 / 4 = 17$.
+- Bias: $17 - 20 = -3$, so $\text{bias}^2 = 9$.
+- Variance: each guess minus 17 is $0, 1, 0, -1$. Squared: $0, 1, 0, 1$.
+  Average: $2 / 4 = 0.5$.
+- Total: $9 + 0.5 = 9.5$.
+
+Check directly: the misses from 20 are $-3, -2, -3, -4$. Squared: $9, 4, 9,
+16$. Average: $38 / 4 = 9.5$. ✓
+
+**Very bendy curve.**
+
+- Average guess: $m = (24 + 16 + 22 + 18) / 4 = 80 / 4 = 20$.
+- Bias: $20 - 20 = 0$, so $\text{bias}^2 = 0$.
+- Variance: each guess minus 20 is $4, -4, 2, -2$. Squared: $16, 16, 4, 4$.
+  Average: $40 / 4 = 10$.
+- Total: $0 + 10 = 10$.
+
+**Gentle curve.**
+
+- Average guess: $m = (19 + 20 + 18 + 19) / 4 = 76 / 4 = 19$.
+- Bias: $19 - 20 = -1$, so $\text{bias}^2 = 1$.
+- Variance: each guess minus 19 is $0, 1, -1, 0$. Squared: $0, 1, 1, 0$.
+  Average: $2 / 4 = 0.5$.
+- Total: $1 + 0.5 = 1.5$.
+
+Check directly: the misses from 20 are $-1, 0, -2, -1$. Squared: $1, 0, 4, 1$.
+Average: $6 / 4 = 1.5$. ✓
+
+| Rule | $\text{bias}^2$ | variance | total |
+|---|---|---|---|
+| Straight line | 9 | 0.5 | 9.5 |
+| Gentle curve | 1 | 0.5 | 1.5 |
+| Very bendy curve | 0 | 10 | 10 |
+
+The straight line and the bendy curve score about the same, but for opposite
+reasons. The line is consistently wrong. The bendy curve is right *on
+average*, but you only ever get to fit one rule, not the average of four, and
+any single one could be off by 4 cm. The gentle curve gives up a little bias
+for a lot less variance and wins.
+
+### Now diagnose from scores alone
+
+In practice you see only training and validation errors. Here are the
+averages for our plant rules over many reruns (in squared cm). The luck here
+has $\sigma^2 = 9$, so no rule can get validation error below about 9.
+
+| Rule | Training error | Validation error | Diagnosis |
+|---|---|---|---|
+| Straight line | 23 | 27 | Both far above 9, small gap: **underfitting** |
+| Gentle curve | 6 | 12 | Validation close to the floor of 9: **about right** |
+| Very bendy curve | 1.6 | 66 | Tiny training error, huge gap: **overfitting** |
+
+The bendy curve's training error is the best of the three, and on new plants
+it is by far the worst. Never judge a rule by its training error alone.
+
+## See it
+
+Now try every degree from 0 (a flat line: one dial) up to 9, rerun the
+experiment 1,000 times for each, and measure the three parts of the error:
+
+```{python}
+#| label: simulate
+#| code-summary: "Simulation: 1,000 reruns of the experiment for each degree"
+rng = np.random.default_rng(7)
+DEGREES = np.arange(10)
+N_RERUNS = 1000
+# Where we check the guesses: water amounts drawn the same way as in the experiment.
+check_water = np.concatenate([grow_plants(N_PLANTS, rng)[0] for _ in range(100)])
+
+results = {k: [] for k in ["bias2", "variance", "train", "validation"]}
+for degree in DEGREES:
+    guesses, train_err, val_err = [], [], []
+    for _ in range(N_RERUNS):
+        water, height = grow_plants(N_PLANTS, rng)
+        rule = fit_rule(water, height, degree)
+        guess = rule(check_water)
+        new_height = true_height(check_water) + rng.normal(0, NOISE_SD, check_water.size)
+        guesses.append(guess)
+        train_err.append(error(rule, water, height))
+        val_err.append(np.mean((guess - new_height) ** 2))
+    guesses = np.array(guesses)
+    m = guesses.mean(axis=0)                     # average guess at each water amount
+    results["bias2"].append(np.mean((m - true_height(check_water)) ** 2))
+    results["variance"].append(np.mean(guesses.var(axis=0)))
+    results["train"].append(np.mean(train_err))
+    results["validation"].append(np.mean(val_err))
+results = {k: np.array(v) for k, v in results.items()}
+
+for d in (1, 3, 9):
+    print(f"degree {d}: train {results['train'][d]:.1f}, validation {results['validation'][d]:.1f}, "
+          f"bias^2 {results['bias2'][d]:.1f} + variance {results['variance'][d]:.1f} + noise 9 "
+          f"= {results['bias2'][d] + results['variance'][d] + 9:.1f}")
+```
+
+```{python}
+#| label: fig-decomposition
+#| fig-cap: "The three parts of the error on new plants, for rules of every bendiness. Bias falls as the rule gets bendier, variance rises, and noise never moves. Their sum is lowest in between."
+with sketch():
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.plot(DEGREES, results["bias2"], "o-", color="#e03131", label="bias²")
+    ax.plot(DEGREES, results["variance"], "o-", color="#1971c2", label="variance")
+    ax.axhline(NOISE_SD**2, color="#868e96", ls="--", label="noise σ² (the floor)")
+    ax.plot(DEGREES, results["bias2"] + results["variance"] + NOISE_SD**2,
+            "o-", color="#1e1e1e", lw=2.5, label="total = error on new plants")
+    best = np.argmin(results["validation"])
+    ax.annotate("best", xy=(best, results["validation"][best]), xytext=(best + 0.8, 30),
+                arrowprops=dict(arrowstyle="->", color="#2f9e44"), color="#2f9e44")
+    ax.set_ylim(0, 80)
+    ax.set_xticks(DEGREES)
+    ax.set_xlabel("degree (how bendy the rule may be)")
+    ax.set_ylabel("error (squared cm)")
+    ax.legend(loc="upper center", frameon=False)
+    plt.tight_layout()
+    plt.show()
+```
+
+That is the trade-off as a picture. At the left, bias is large and
+variance is small. At the right, it's the other way round. The total is lowest
+in between, at degree 3 here. Bias is almost gone by then, and variance
+hasn't taken off yet.
+
+In real life you can't draw @fig-decomposition, because you don't know the
+true pattern. What you *can* draw is training error and validation error:
+
+```{python}
+#| label: fig-train-val
+#| fig-cap: "Training error only ever goes down as the rule gets bendier. Validation error goes down, then up. The gap between them is the sign of overfitting."
+with sketch():
+    fig, ax = plt.subplots(figsize=(7, 4))
+    ax.axvspan(-0.4, 1.5, color="#e03131", alpha=0.08)
+    ax.axvspan(5.5, 9.4, color="#1971c2", alpha=0.08)
+    ax.text(0.55, 74, "underfitting", ha="center", color="#e03131")
+    ax.text(7.45, 74, "overfitting", ha="center", color="#1971c2")
+    ax.plot(DEGREES, results["train"], "o-", color="#f08c00", lw=2, label="training error")
+    ax.plot(DEGREES, results["validation"], "o-", color="#9c36b5", lw=2, label="validation error")
+    ax.axhline(NOISE_SD**2, color="#868e96", ls="--", label="noise floor")
+    ax.annotate("", xy=(8, results["train"][8]), xytext=(8, results["validation"][8]),
+                arrowprops=dict(arrowstyle="<->", color="#1e1e1e"))
+    ax.text(8.15, 11, "gap", ha="left")
+    ax.set_ylim(0, 80)
+    ax.set_xlim(-0.4, 9.4)
+    ax.set_xticks(DEGREES)
+    ax.set_xlabel("degree (how bendy the rule may be)")
+    ax.set_ylabel("error (squared cm)")
+    ax.legend(loc="upper left", bbox_to_anchor=(0.18, 0.9), frameon=False)
+    plt.tight_layout()
+    plt.show()
+```
+
+On the left, both errors are high and close together: underfitting. On the
+right, training error keeps falling toward zero while validation error climbs:
+overfitting. To pick a rule, pick the one with the lowest validation error.
+(These curves are averages over 1,000 reruns. With one real dataset you get a
+bumpier version of the same shape.)
+
+### A second test: add more data
+
+Another way to tell the two problems apart: draw both errors against the
+*number of training plants*. This is called a **learning curve**.
+
+```{python}
+#| label: fig-learning-curves
+#| fig-cap: "Learning curves. Left (underfitting): the two errors meet quickly at a high level, and more plants don't help. Right (overfitting): a big gap that more plants close."
+rng = np.random.default_rng(5)
+sizes = np.array([12, 15, 20, 30, 45, 65, 100])
+curves = {}
+for degree in (1, 9):
+    train_curve, val_curve = [], []
+    for n in sizes:
+        tr, va = [], []
+        for _ in range(300):
+            water, height = grow_plants(n, rng)
+            rule = fit_rule(water, height, degree)
+            tr.append(error(rule, water, height))
+            # New plants grown the same way: several more runs of the same size.
+            new = [grow_plants(n, rng) for _ in range(-(-200 // n))]
+            va.append(error(rule, np.concatenate([w for w, _ in new]),
+                              np.concatenate([h for _, h in new])))
+        train_curve.append(np.mean(tr))
+        val_curve.append(np.mean(va))
+    curves[degree] = (train_curve, val_curve)
+
+with sketch():
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
+    for ax, degree, title in zip(axes, (1, 9), ("straight line", "very bendy curve")):
+        train_curve, val_curve = curves[degree]
+        ax.plot(sizes, train_curve, "o-", color="#f08c00", lw=2, label="training error")
+        ax.plot(sizes, val_curve, "o-", color="#9c36b5", lw=2, label="validation error")
+        ax.axhline(NOISE_SD**2, color="#868e96", ls="--", label="noise floor")
+        ax.set_title(title)
+        ax.set_xlabel("number of training plants")
+        ax.set_ylim(0, 70)
+    axes[0].set_ylabel("error (squared cm)")
+    axes[1].legend(frameon=False)
+    plt.tight_layout()
+    plt.show()
+```
+
+- **Underfitting (left):** the two curves come together fast and flatten
+  out well above the floor. The line has learned all a line can learn. More
+  plants won't help; a bendier rule will.
+- **Overfitting (right):** with few plants there is a big gap. As plants are
+  added, the bendy rule has less room to chase luck, and the gap closes. Here,
+  more data really does help.
+
+## Where this shows up in ML
+
+Everything above was about polynomials and plants, but the same ideas apply to
+every model you will meet.
+
+- **Every training run is split.** Practitioners split data three ways:
+  *training* (to fit), *validation* (to compare rules and settings), and
+  *test* (looked at once, at the very end). The test set exists because the
+  validation set gets used for so many decisions that it slowly starts to
+  flatter the model too. With little data, *cross-validation* takes turns: each
+  slice of the data serves once as the validation set, and the scores are averaged.
+- **Every model has a "bendiness" setting.** For polynomials it is the degree.
+  For *k*-nearest neighbours it is $k$ (small $k$ is jumpy, large $k$ is stiff).
+  For decision trees it is the depth. For neural networks it is roughly the
+  number of layers and units. These settings are chosen by watching validation
+  error, as in @fig-train-val.
+- **Regularization** is the "charge a penalty for bending" fix. Instead of
+  only making the training error small, the fitting also pays a fee for
+  turning the dials far from zero, so the rule bends only where the data
+  really asks it to. Ridge regression, lasso and *weight decay* in neural
+  networks all work this way. How big the fee is becomes another setting to
+  choose with validation error.
+- **Early stopping and dropout** are variance fixes for neural networks: stop
+  training when validation error starts rising, or randomly switch off parts
+  of the network during training so it can't rely on memorized details.
+- **Ensembles** attack one side each. A *random forest* averages many deep,
+  jumpy trees, and their individual mistakes partly cancel, which cuts
+  variance. *Boosting* adds up many stiff, simple rules, each one fixing what
+  the previous ones got wrong, which cuts bias.
+- **A caveat about very large models.** Huge neural networks can fit their
+  training data perfectly and still do well on new data, and their validation
+  error can come back *down* after the overfitting bump (researchers call this
+  *double descent*). So the U-shape in @fig-decomposition is a common pattern,
+  not a law of nature. The diagnosis still works the same way: compare
+  training error with validation error and watch the gap.
+
+## Recap
+
+- Every model's error on new data is bias² + variance + noise: being wrong on
+  average, being jumpy, and luck no model can predict.
+- Underfitting is high bias: a rule too stiff for the pattern. It shows up as
+  training and validation errors that are both high and close together.
+  Fix it with a more flexible rule or better inputs, not more data.
+- Overfitting is high variance: a rule so flexible it memorizes noise. It shows
+  up as low training error with much higher validation error. Fix it with more
+  data, a simpler rule, regularization, early stopping, or averaging.
+- Training error always flatters the model. Judge a model only on data it
+  never saw.
