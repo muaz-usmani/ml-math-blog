@@ -1,0 +1,10 @@
+/* Let hand-drawn figures sit on the page like paper sketches. */
+.quarto-figure img {
+  max-width: 100%;
+  border-radius: 4px;
+}
+
+/* "In plain words" callouts used in the post template. */
+.callout-note .callout-title-container {
+  font-weight: 600;
+}
