@@ -1,0 +1,415 @@
+---
+title: "Does yesterday predict today? Autocorrelation and stationarity"
+description: "How to measure whether a series echoes its own past, and why a trend can fake that echo. Worked by hand with eight days of coffee-shop luck."
+date: 2026-12-15
+categories: [time-series]
+---
+
+::: {.callout-note appearance="simple"}
+Part of the series on **time series modeling**. Previous post:
+[Taking a time series apart](../time-series-trend-seasonality/index.qmd), which
+this post builds on.
+:::
+
+```{python}
+#| label: setup
+#| code-summary: "Setup: two years of café sales, taken apart as in the previous post"
+import sys; sys.path.insert(0, "../..")
+import numpy as np
+import matplotlib.pyplot as plt
+from figures.sketch import sketch
+from figures.cafe import cafe_sales, WEEKDAYS
+
+cafe = cafe_sales()                       # 730 days
+day = cafe.day
+sales = cafe.sales.astype(float)
+
+def moving_average(y, window):
+    """Centred moving average; days without a full window get NaN.
+    (An even window has no middle day, so its average sits half a day early.)"""
+    half = window // 2
+    valid = np.convolve(y, np.ones(window) / window, mode="valid")
+    out = np.full(len(y), np.nan)
+    out[half: half + len(valid)] = valid
+    return out
+
+def take_apart(y, weekday, window):
+    """Trend (moving average) + weekday effect + leftover, as in the previous post."""
+    trend = moving_average(y, window)
+    effect = np.array([np.nanmean((y - trend)[weekday == d]) for d in range(7)])
+    leftover = y - trend - effect[weekday]
+    return trend, effect, leftover
+
+def echo(y, k):
+    """Autocorrelation at a gap of k days (missing values at the ends are dropped)."""
+    y = y[~np.isnan(y)]
+    d = y - y.mean()
+    return np.sum(d[k:] * d[: len(d) - k]) / np.sum(d * d)
+
+TREND_WINDOW = 91                         # 13 weeks; see "A longer window" below
+trend, effect, leftover = take_apart(sales, cafe.weekday, TREND_WINDOW)
+```
+
+## The question
+
+The café from the [previous post](../time-series-trend-seasonality/index.qmd)
+has now been open for two years. Last time we split its daily sales into a
+trend, a weekly rhythm, and a **leftover**: the cups above or below what the
+trend and the weekday would predict. The leftover is the café's luck.
+
+Here are eight weeks of that luck, one bar per day:
+
+```{python}
+#| label: fig-streaks
+#| fig-cap: "The leftover for eight weeks in early summer 2025. Red bars: busier than expected. Blue bars: quieter than expected. They tend to come in runs. The outlined days are the ones we'll work by hand."
+first, last = 85, 140                     # day numbers shown
+days = day[first - 1: last]
+luck = leftover[first - 1: last]
+with sketch():
+    fig, ax = plt.subplots(figsize=(9, 3.2))
+    ax.bar(days, luck, color=["#e03131" if v > 0 else "#1971c2" for v in luck], width=0.8,
+           alpha=0.85, path_effects=[])
+    ax.axhline(0, color="#1e1e1e", lw=1)
+    ax.add_patch(plt.Rectangle((94.5, -3.2), 8, 6.0, fill=False, edgecolor="#f08c00", lw=2.5, ls="--"))
+    ax.set_xlabel("day since opening")
+    ax.set_ylabel("cups above / below\nexpected")
+    plt.tight_layout()
+    plt.show()
+```
+
+Look at the colours. Red days tend to sit next to red days, and blue next to
+blue. A rainy spell lasts a few days, a street festival runs all weekend. The
+owner wants to know:
+
+**After an unusually slow day, should I expect tomorrow to be slow too? And how
+do I measure that?**
+
+## The idea, without symbols
+
+Line up every day with the day before it and plot the pairs: yesterday's luck
+across, today's luck up. If yesterday tells you nothing about today, the dots
+form a round cloud. If a slow day tends to be followed by another slow day, the
+cloud tilts upward. Shuffling the days, as in the previous post, is the test:
+
+```{python}
+#| label: fig-lag1
+#| fig-cap: "Each dot is one day: yesterday's leftover (across) against today's (up). Left: real order, so the cloud tilts. Right: the same days shuffled, so the tilt is gone."
+rng = np.random.default_rng(2)
+luck_all = leftover[~np.isnan(leftover)]
+with sketch():
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.3), sharex=True, sharey=True)
+    for ax, values, title, colour in [(axes[0], luck_all, "in order", "#1e1e1e"),
+                                      (axes[1], rng.permutation(luck_all), "shuffled", "#868e96")]:
+        ax.scatter(values[:-1], values[1:], s=8, alpha=0.5, color=colour, path_effects=[])
+        ax.set_title(f"{title}: echo {echo(values, 1):.2f}")
+        ax.set_xlabel("yesterday's leftover")
+        ax.set_aspect("equal")
+    axes[0].set_ylabel("today's leftover")
+    plt.tight_layout()
+    plt.show()
+```
+
+That tilt is called **autocorrelation**: "auto" because the series is compared
+with itself, "correlation" because we measure how much two things move together.
+I'll call it the series' **echo**. One number, explained below, measures how
+strong the tilt is: 1 means a perfect diagonal line, 0 means a round cloud.
+
+You can compare days further apart too: today against two days ago, or a week
+ago. The gap is called the **lag**. A canyon echo works the same way: each bounce
+comes back weaker, just as the echo two days apart is weaker than the echo one
+day apart. The analogy breaks in one place: a canyon sends back the sound itself,
+while here only a *tendency* carries over. A slow Monday makes a slow Tuesday
+more likely, not certain.
+
+**The catch.** Try the same trick on the raw sales instead of the leftover and
+the tilt is enormous. That isn't because luck carries over. Sales grow, so both
+yesterday and today are high late in the year and low early on, and the pairs
+line up along the trend. A trend fakes an echo. Before the echo number means
+anything, the series has to be **stationary**: the same average, the same spread
+and the same echoes, whichever stretch of time you look at.
+
+```{python}
+#| label: fig-stationary
+#| fig-cap: "Top: the raw sales, with their 4-week average in red. The average climbs from 112 to 183 cups, so the series is not stationary. Bottom: the leftover, whose 4-week average stays near zero and whose spread stays about the same: close enough to stationary."
+avg_sales = moving_average(sales, 28)
+avg_luck = moving_average(leftover, 28)     # NaN wherever the window reaches a missing day
+with sketch():
+    fig, axes = plt.subplots(2, 1, figsize=(9, 5.6), sharex=True)
+    axes[0].plot(day, sales, color="#adb5bd", lw=0.8)
+    axes[0].plot(day, avg_sales, color="#e03131", lw=2.5)
+    axes[0].set_ylabel("cups sold")
+    axes[0].set_title("raw sales: the average moves")
+    axes[1].plot(day, leftover, color="#adb5bd", lw=0.8)
+    axes[1].plot(day, avg_luck, color="#e03131", lw=2.5)
+    axes[1].set_ylim(-15, 15)
+    axes[1].set_ylabel("leftover")
+    axes[1].set_title("leftover: the average stays put")
+    axes[1].set_xlabel("day since opening")
+    plt.tight_layout()
+    plt.show()
+
+print(f"raw sales, average of first 4 weeks: {sales[:28].mean():.0f}, last 4 weeks: {sales[-28:].mean():.0f}")
+```
+
+Taking the series apart, as in the previous post, is one way to make it
+stationary: what's left after removing the trend and the rhythm is the part
+whose echo we can trust.
+
+::: {.callout-note title="In plain words"}
+Autocorrelation measures how much a series echoes its own past. It only means
+something when the series is stationary, meaning its average, spread and echoes
+stay the same over time. A trend fakes a strong echo, so take the trend out first.
+:::
+
+## Now the math, one step at a time
+
+Three symbols:
+
+- $y_t$: the series on day $t$. Here, the café's leftover on day $t$.
+- $\bar{y}$ (say "y-bar"): the average of the whole series.
+- $k$: the lag, meaning how many days apart the two days we compare are.
+
+**Step 1: distances from the average.** For each day, work out $y_t - \bar{y}$:
+how far above (positive) or below (negative) the average that day was.
+
+**Step 2: multiply each day's distance by the distance $k$ days earlier.**
+
+$$
+(y_t - \bar{y}) \times (y_{t-k} - \bar{y})
+$$
+
+*In words: positive when both days were on the same side of average (they agree),
+negative when they were on opposite sides (they disagree).*
+
+**Step 3: add up all those products, and divide by the sum of the squared
+distances.**
+
+$$
+r_k = \frac{\text{sum of } (y_t - \bar{y})(y_{t-k} - \bar{y}) \text{ over all days}}{\text{sum of } (y_t - \bar{y})^2 \text{ over all days}}
+$$
+
+*In words: the echo at lag $k$ is how much days $k$ apart agree, as a share of how
+much the series varies at all.*
+
+Dividing by the squares keeps $r_k$ between −1 and 1. A value of 1 means
+perfect agreement, 0 means no link, and a negative value means a busy day tends to
+be followed, $k$ days later, by a quiet one. Plotted for every $k$, the values make
+a chart called the **autocorrelation function**, or ACF.
+
+**Stationarity** has no single formula here. It's three checks: does the series
+keep the same average, the same spread, and the same echoes, whichever stretch of
+time you look at? If yes, an echo measured on last year tells you about next year.
+If no, the past is describing a different series from the one you'll face.
+
+**A longer window.** In the previous post we found the trend with a 7-day moving
+average. That's long enough to cancel the weekly rhythm, but short enough to
+treat a three-day rainy spell as part of the trend, which would wipe out the
+very streaks we are trying to measure. So this post uses 13 *weeks* (91 days,
+about three months): still a whole number of weeks, so the rhythm still cancels,
+but far longer than any streak of luck. The rule: the trend window must be much
+longer than the streaks you want to keep. (Even 7 weeks is too short: it still
+leaves a small fake negative echo two to three weeks out.)
+
+```{python}
+#| code-summary: "Check: how the trend window changes the measured echo"
+for window in (7, 49, 91):
+    _, _, luck = take_apart(sales, cafe.weekday, window)
+    print(f"{window:2d}-day trend window: leftover echo at lags 1, 2, 3 = "
+          + ", ".join(f"{echo(luck, k):.2f}" for k in (1, 2, 3)))
+print("luck built into the data:          "
+      + ", ".join(f"{echo(cafe.noise, k):.2f}" for k in (1, 2, 3)))
+```
+
+## Work one example by hand
+
+**Part 1: a real echo.** Here is the café's leftover on days 95 to 102 (5 to 12
+June 2025), rounded to whole cups. These are the outlined days in
+@fig-streaks:
+
+| Day | 95 | 96 | 97 | 98 | 99 | 100 | 101 | 102 |
+|---|---|---|---|---|---|---|---|---|
+| Leftover $y_t$ | 2 | 0 | 1 | 1 | 0 | −2 | −1 | −1 |
+
+- **Average:** $(2 + 0 + 1 + 1 + 0 - 2 - 1 - 1) / 8 = 0 / 8 = 0$. The average is 0,
+  so each value is already its distance from the average.
+- **Bottom of the fraction**, the squares: $4 + 0 + 1 + 1 + 0 + 4 + 1 + 1 = 12$.
+- **Lag 1**, each day times the day before:
+  $0 \cdot 2,\; 1 \cdot 0,\; 1 \cdot 1,\; 0 \cdot 1,\; (-2) \cdot 0,\; (-1)(-2),\; (-1)(-1)$
+  $= 0 + 0 + 1 + 0 + 0 + 2 + 1 = 4$. So $r_1 = 4 / 12 \approx 0.33$.
+- **Lag 2**, each day times the day two before:
+  $1 \cdot 2,\; 1 \cdot 0,\; 0 \cdot 1,\; (-2) \cdot 1,\; (-1) \cdot 0,\; (-1)(-2)$
+  $= 2 + 0 + 0 - 2 + 0 + 2 = 2$. So $r_2 = 2 / 12 \approx 0.17$.
+
+The echo fades with distance: 0.33 at one day, 0.17 at two. Eight days are far
+too few to pin the number down. Over all two years it comes out at 0.50, and the
+luck I built into the data carries over exactly half of each day: 0.5.
+
+```{python}
+#| code-summary: "Check: the eight days, straight from the data"
+eight = np.round(leftover[94:102])
+print("leftover, days 95-102:", eight.astype(int).tolist())
+print("squares:", int(np.sum(eight**2)), "| lag-1 products:", int(np.sum(eight[1:] * eight[:-1])),
+      "| lag-2 products:", int(np.sum(eight[2:] * eight[:-2])))
+print(f"over two years: r_1 = {echo(leftover, 1):.2f}")
+```
+
+**Part 2: a fake echo.** Now a made-up week where sales rise by exactly one cup a
+day, with no luck at all: 101, 102, 103, 104, 105, 106, 107.
+
+- **Average:** 104. Distances from it: $-3, -2, -1, 0, 1, 2, 3$.
+- **Squares:** $9 + 4 + 1 + 0 + 1 + 4 + 9 = 28$.
+- **Lag 1:** $(-2)(-3) + (-1)(-2) + 0 \cdot (-1) + 1 \cdot 0 + 2 \cdot 1 + 3 \cdot 2 = 6 + 2 + 0 + 0 + 2 + 6 = 16$.
+  So $r_1 = 16 / 28 \approx 0.57$.
+
+A perfectly steady line with zero luck scores a *bigger* echo than the café's real,
+streaky luck. The number can't tell "luck carries over" apart from "the series is
+going up". That's why we take the trend out first: the echo of a stationary series
+is the one worth reading.
+
+## See it
+
+Pick a gap, and pick which series to measure. The left chart pairs each day with
+the day *gap* days earlier. The right chart shows the echo for every gap, with the
+current one in red.
+
+```{python}
+#| code-summary: "Hand the sales and the leftover to the interactive chart"
+ojs_define(cafe={"sales": [int(s) for s in sales],
+                 "leftover": [None if np.isnan(v) else round(float(v), 3) for v in leftover]})
+```
+
+```{ojs}
+//| echo: false
+viewof which = Inputs.radio(["leftover", "raw sales"], {value: "leftover", label: "series"})
+```
+
+```{ojs}
+//| echo: false
+viewof gap = Inputs.range([1, 21], {value: 1, step: 1, label: "gap (days)"})
+```
+
+```{ojs}
+//| echo: false
+//| label: fig-echo
+//| fig-cap: "Left: each dot is one day, today (up) against the day *gap* days earlier (across). Right: the echo at every gap. The leftover's echo fades to about zero within a few days. The raw sales seem to echo strongly at every gap and peak every 7 days, but that is the trend and the weekly rhythm, not luck carrying over."
+{
+  const values = (which === "leftover" ? cafe.leftover : cafe.sales).filter(v => v !== null);
+  const pairs = d3.range(gap, values.length).map(i => ({before: values[i - gap], today: values[i]}));
+  const extent = which === "leftover" ? [-12, 12] : [80, 220];
+  const font = "'Humor Sans', 'Comic Neue', 'Comic Sans MS', cursive";
+  const scatter = Plot.plot({
+    width: 290, height: 300, marginLeft: 45, marginTop: 30, marginBottom: 45,
+    style: {fontFamily: font, fontSize: "13px", background: "white"},
+    x: {label: `${gap} day${gap > 1 ? "s" : ""} before`, domain: extent, labelAnchor: "center", labelArrow: "none"},
+    y: {label: "today", domain: extent, labelArrow: "none"},
+    marks: [
+      Plot.ruleY([extent[0]], {stroke: "#1e1e1e", strokeWidth: 2}),
+      Plot.ruleX([extent[0]], {stroke: "#1e1e1e", strokeWidth: 2}),
+      Plot.dot(pairs, {x: "before", y: "today", r: 1.8, fill: "#1e1e1e", fillOpacity: 0.35})
+    ]
+  });
+  const bars = Plot.plot({
+    width: 330, height: 300, marginLeft: 45, marginTop: 30, marginBottom: 45,
+    style: {fontFamily: font, fontSize: "13px", background: "white"},
+    x: {label: "gap (days)", labelAnchor: "center", labelArrow: "none",
+        tickFormat: d => (d === 1 || d % 7 === 0) ? d : ""},
+    y: {label: "echo", domain: [-0.4, 1], labelArrow: "none"},
+    marks: [
+      Plot.ruleY([0], {stroke: "#1e1e1e", strokeWidth: 2}),
+      Plot.barY(echoes, {x: "gap", y: "r", fill: d => d.gap === gap ? "#e03131" : "#adb5bd"})
+    ]
+  });
+  return html`<div style="display: flex; flex-wrap: wrap; gap: 8px;">${sketchify(scatter)}${sketchify(bars)}</div>`;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const r = echoes[gap - 1].r;
+  const size = Math.abs(r) < 0.1 ? "about zero" : r.toFixed(2);
+  const story = which === "raw sales"
+    ? "Most of this is the trend and the weekly rhythm, not luck carrying over. Switch to the leftover to see the real echo."
+    : Math.abs(r) < 0.1
+      ? "After this many days, the café's luck is forgotten."
+      : "A lucky day tends to be followed by another one this many days later.";
+  return md`**${which}, gap of ${gap} day${gap > 1 ? "s" : ""}: echo ${size}.** ${story}`;
+}
+```
+
+```{ojs}
+//| echo: false
+// The echo (autocorrelation) at gaps 1 to 21 for the chosen series, same formula as in the post.
+echoes = {
+  const v = (which === "leftover" ? cafe.leftover : cafe.sales).filter(x => x !== null);
+  const m = d3.mean(v);
+  const d = v.map(x => x - m);
+  const bottom = d3.sum(d, x => x * x);
+  return d3.range(1, 22).map(k => ({gap: k, r: d3.sum(d3.range(k, d.length), i => d[i] * d[i - k]) / bottom}));
+}
+```
+
+```{ojs}
+//| echo: false
+// Give an Observable Plot chart the same hand-drawn wobble as the matplotlib figures.
+sketchify = (svg) => {
+  const id = "wobble-" + Math.random().toString(36).slice(2);
+  const ns = "http://www.w3.org/2000/svg";
+  const defs = document.createElementNS(ns, "defs");
+  defs.innerHTML = `<filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`;
+  svg.prepend(defs);
+  svg.querySelectorAll("path, line, circle, rect").forEach(el => el.setAttribute("filter", `url(#${id})`));
+  return svg;
+}
+```
+
+```{python}
+#| code-summary: "Check: the echo numbers quoted in this post"
+print("leftover,  lags 1, 2, 3, 7:", ", ".join(f"{echo(leftover, k):.2f}" for k in (1, 2, 3, 7)))
+print("raw sales, lags 1, 2, 3, 7:", ", ".join(f"{echo(sales, k):.2f}" for k in (1, 2, 3, 7)))
+```
+
+Things to try:
+
+- **Leftover, gap 1:** a clear tilt, with an echo of 0.50. Yesterday's luck says
+  something about today's.
+- **Leftover, gaps 4 and up:** the cloud goes round and the bars drop to about zero
+  (all within ±0.1). The luck is forgotten within a few days.
+- **Raw sales, any gap:** the dots hug a diagonal and every bar is tall: 0.90 at
+  one day, 0.70 at three, and 0.92 at seven, where the weekly rhythm lines up. None of
+  that says the luck carries over; it's the trend and the rhythm talking. That's
+  what "not stationary" looks like in an ACF.
+
+## Where this shows up in ML
+
+- **Checking any forecast.** The errors a good model leaves behind should have no
+  echo. If they still have one, there's a pattern the model missed. Python's
+  `statsmodels` library has a test for exactly this (the Ljung–Box test).
+- **Choosing inputs.** The echo chart tells you how many past days are worth
+  feeding a model. Predicting today from the last few days is the "AR"
+  (*autoregressive*) part of ARIMA, coming up with the classical methods, and the
+  same question sets the input window length for neural networks later in the series.
+- **Making a series stationary.** Taking it apart, as we did, is one way. Another is
+  *differencing*: working with today minus yesterday instead of the sales
+  themselves. That's the "I" in ARIMA, and we'll see it there. The ADF test in
+  `statsmodels` is a standard check for stationarity.
+- **Inside neural forecasters.** Models like PatchTST rescale every input window
+  to the same average and spread before predicting, then undo it afterwards.
+  That's a built-in fix for series whose average drifts, i.e. that aren't stationary.
+
+Next in the series: how to test a forecast honestly. With time series, the usual
+"shuffle and split" trick quietly lets the model peek at the future.
+
+## Recap
+
+- Autocorrelation (the echo) measures how much a series agrees with itself $k$
+  days earlier, on a scale from −1 to 1.
+- It's computed from distances to the average: multiply pairs of days $k$ apart,
+  add up, and divide by the sum of squares.
+- A trend fakes a strong echo, so the echo is only worth reading on a
+  stationary series: same average, spread and echoes over time.
+- The café's luck has a real echo of about 0.5 one day apart, gone within a few
+  days. The trend window must be longer than the streaks you want to keep.

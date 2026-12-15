@@ -43,6 +43,6 @@ A step becomes more than one post when it holds more than one idea (see
 | Post | Topic | Folder | Status |
 |---|---|---|---|
 | 1a | Trend and seasonality | `posts/time-series-trend-seasonality/` | published 2026-12-15 |
-| 1b | Autocorrelation and stationarity | | **next: plan it** |
-| 1c | Train/test splits that respect time | | |
+| 1b | Autocorrelation and stationarity | `posts/time-series-autocorrelation/` | published 2026-12-15 |
+| 1c | Train/test splits that respect time | | **next: plan it** |
 | 2+ | Steps 2–9 | | |

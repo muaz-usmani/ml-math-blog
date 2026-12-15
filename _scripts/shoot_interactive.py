@@ -7,8 +7,10 @@ slider + figure + the text below it.
 
 Usage (with the site served locally, e.g. `python -m http.server 8765` in _site/):
 
-    python _scripts/shoot_interactive.py <url> <figure-id> <out-dir> <value> [<value> ...]
+    python _scripts/shoot_interactive.py <url> <figure-id> <out-dir> [--radio=<choice>] <value> [<value> ...]
     python _scripts/shoot_interactive.py http://127.0.0.1:8765/posts/time-series-trend-seasonality/ fig-window C:/tmp/shots 5 7
+
+--radio=<choice> first picks the radio button with that label (e.g. --radio="raw sales").
 
 Needs Chrome and the `websocket-client` package (already in the .venv via jupyter).
 """
@@ -28,7 +30,7 @@ CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 PORT = 9333
 
 
-def main(url: str, figure_id: str, out_dir: str, values: list[int]) -> None:
+def main(url: str, figure_id: str, out_dir: str, values: list[int], radio: str | None = None) -> None:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     profile = tempfile.mkdtemp(prefix="chrome-profile-")
@@ -70,6 +72,14 @@ def main(url: str, figure_id: str, out_dir: str, values: list[int]) -> None:
                 break
         time.sleep(1.5)
 
+        if radio is not None:
+            found = js(f"""(() => {{ const r = [...document.querySelectorAll('input[type=radio]')]
+                    .find(x => x.value === {json.dumps(radio)} || x.parentElement.textContent.trim() === {json.dumps(radio)});
+                    if (!r) return false; r.checked = true;
+                    r.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})()""")
+            print(f"radio '{radio}':", "set" if found else "NOT FOUND")
+            time.sleep(1.0)
+
         for value in values:
             js(f"""(() => {{ const r = document.querySelector('input[type=range]');
                     r.value = {value}; r.dispatchEvent(new Event('input', {{bubbles: true}})); }})()""")
@@ -87,7 +97,8 @@ def main(url: str, figure_id: str, out_dir: str, values: list[int]) -> None:
                          h: Math.max(f.bottom, n.bottom) - top.top + 20}}; }})()""")
             shot = call("Page.captureScreenshot", format="png", captureBeyondViewport=True,
                         clip={"x": box["x"], "y": box["y"], "width": box["w"], "height": box["h"], "scale": 1})
-            path = out / f"{figure_id}-{value}.png"
+            tag = f"-{radio.replace(' ', '_')}" if radio else ""
+            path = out / f"{figure_id}{tag}-{value}.png"
             path.write_bytes(base64.b64decode(shot["data"]))
             print("saved", path)
 
@@ -99,6 +110,9 @@ def main(url: str, figure_id: str, out_dir: str, values: list[int]) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 5:
+    args = sys.argv[1:]
+    radio = next((a.split("=", 1)[1] for a in args if a.startswith("--radio=")), None)
+    args = [a for a in args if not a.startswith("--radio=")]
+    if len(args) < 4:
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2], sys.argv[3], [int(v) for v in sys.argv[4:]])
+    main(args[0], args[1], args[2], [int(v) for v in args[3:]], radio)
