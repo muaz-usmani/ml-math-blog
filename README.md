@@ -1,4 +1,4 @@
-# ML Math, Sketched
+# No Magic, Just Math
 
 A blog that explains the math behind machine learning, one topic per post,
 with hand-drawn pictures.

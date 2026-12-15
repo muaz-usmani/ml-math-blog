@@ -1,5 +1,5 @@
 ---
-title: "ML Math, Sketched"
+title: "No Magic, Just Math"
 listing:
   contents: posts
   sort: "date desc"

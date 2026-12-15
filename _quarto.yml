@@ -2,7 +2,7 @@ project:
   type: website
 
 website:
-  title: "ML Math, Sketched"
+  title: "No Magic, Just Math"
   description: "The math behind machine learning, one topic at a time, explained with hand-drawn pictures."
   navbar:
     right:
