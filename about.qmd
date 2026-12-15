@@ -1,0 +1,7 @@
+---
+title: "About"
+---
+
+Each post picks one idea from machine learning and works through the math behind it slowly, with pictures.
+
+If you can follow high-school algebra, you can follow these posts.

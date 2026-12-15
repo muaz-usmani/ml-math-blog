@@ -1,0 +1,79 @@
+---
+title: "TOPIC: the one-line question this post answers"
+description: "One sentence a curious non-expert would click on."
+date: 2027-01-01
+categories: [topic-area]
+draft: true
+---
+
+<!--
+HOW TO USE: copy this folder to posts/<topic-slug>/, rename nothing inside,
+and fill each section. Put every image for this post in the same folder.
+The sections follow one rule: picture and plain words first, symbols second.
+-->
+
+## The question
+
+What problem are we solving, in everyday words? One short paragraph and,
+ideally, one picture of the situation (no math yet).
+
+![What we're trying to do](overview.excalidraw.svg){width=80%}
+
+## The idea, without symbols
+
+Explain the whole mechanism as if to a friend over coffee. If an analogy helps,
+use it here, and say where the analogy breaks.
+
+::: {.callout-note title="In plain words"}
+The single sentence the reader should remember if they forget everything else.
+:::
+
+## Now the math, one step at a time
+
+Introduce each symbol right before you use it, and say what it means in words:
+
+- $x$: the input (e.g. the size of a house)
+- $w$: a number the model gets to choose
+
+Then build the formula in small steps. After every equation, one line in plain
+words about what it just said.
+
+$$
+\hat{y} = w x + b
+$$
+
+*In words: the guess is the input, stretched by $w$, then shifted by $b$.*
+
+## Work one example by hand
+
+Small numbers, every step written out. The reader should be able to follow it
+with a pencil.
+
+## See it
+
+A hand-drawn plot that makes the formula visible.
+
+```{python}
+#| label: fig-sketch
+#| fig-cap: "Replace with what the reader should notice."
+import sys; sys.path.insert(0, "../..")
+import numpy as np
+import matplotlib.pyplot as plt
+from figures.sketch import sketch
+
+with sketch():
+    x = np.linspace(-3, 3, 100)
+    fig, ax = plt.subplots(figsize=(6, 3.5))
+    ax.plot(x, x**2)
+    ax.set_xlabel("w")
+    ax.set_ylabel("loss")
+    plt.show()
+```
+
+## Where this shows up in ML
+
+Connect back: which models, libraries or papers use this, and why it matters.
+
+## Recap
+
+- Three to five bullets, each one sentence.

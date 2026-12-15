@@ -1,0 +1,21 @@
+project:
+  type: website
+
+website:
+  title: "ML Math, Sketched"
+  description: "The math behind machine learning, one topic at a time, explained with hand-drawn pictures."
+  navbar:
+    right:
+      - about.qmd
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    html-math-method: katex
+    toc: true
+    code-fold: true          # code is there for the curious, hidden by default
+    fig-align: center
+
+execute:
+  freeze: auto               # re-run a post's code only when that post changes

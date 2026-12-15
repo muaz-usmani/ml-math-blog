@@ -1,0 +1,7 @@
+{
+  "quarto.path": "${workspaceFolder}/_tools/quarto/bin/quarto.exe",
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "terminal.integrated.env.windows": {
+    "QUARTO_PYTHON": "${workspaceFolder}/.venv/Scripts/python.exe"
+  }
+}

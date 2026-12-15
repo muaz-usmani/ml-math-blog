@@ -1,0 +1,3 @@
+numpy
+matplotlib
+jupyter        # lets Quarto run the Python cells in posts

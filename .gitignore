@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Quarto build output
+/_site/
+/.quarto/
+
+**/*.quarto_ipynb
+
+# Quarto binary, unpacked locally (see README "One-time setup")
+/_tools/
