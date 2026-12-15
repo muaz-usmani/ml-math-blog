@@ -43,6 +43,11 @@ Curious people who know high-school algebra but not linear algebra or calculus n
 - **Static by default.**
   - Plots: matplotlib wrapped in `figures.sketch.sketch()` (xkcd mode with the shared pen colours). Do not use default-style matplotlib.
   - Diagrams: Excalidraw, saved as `*.excalidraw.svg` inside the post's folder (editable and embeddable).
-- **Interactive when the point is "turn this knob and see what happens":** at most one or two per post, using Quarto's built-in Observable JS (`{ojs}` cells), which runs in the reader's browser on the static site. Keep the hand-drawn look. The first interactive post sets the pattern; record it here.
+- **Interactive when the point is "turn this knob and see what happens":** at most one or two per post, using Quarto's built-in Observable JS (`{ojs}` cells), which runs in the reader's browser on the static site. The pattern (reference: the window slider in `posts/time-series-trend-seasonality/index.qmd`):
+  - Pass data from Python with `ojs_define(name={...})`, using plain Python lists (not numpy). In OJS, `transpose(name)` turns it into rows.
+  - Control: `viewof x = Inputs.range(...)`. Do not name an OJS variable `window` (reserved).
+  - Chart: Observable Plot with the pen colours from `figures/sketch.py`, the font list `'Humor Sans', 'Comic Neue', 'Comic Sans MS', cursive`, axis lines as `Plot.ruleX`/`ruleY` with `strokeWidth: 2`, then pass it through the post's `sketchify()` cell (an SVG wobble filter) for the hand-drawn look.
+  - Add a one-line OJS `md` note under the chart that reacts to the control.
+  - Check it in a real browser: serve `_site/` locally and run `_scripts/shoot_interactive.py` at a few control values, then look at the screenshots.
 - No animations for now.
 - Images live next to the post that uses them; only shared images go in `assets/`.

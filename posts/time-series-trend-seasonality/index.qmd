@@ -1,0 +1,388 @@
+---
+title: "Taking a time series apart: trend and seasonality"
+description: "Before you can forecast anything, split the series into a slow drift, a repeating rhythm, and luck. Worked by hand with two weeks of coffee sales."
+date: 2026-12-15
+categories: [time-series]
+---
+
+::: {.callout-note appearance="simple"}
+This post starts a series on **time series modeling**, from the basics up to the
+neural networks behind modern forecasting. One idea per post, and the same
+made-up café all the way through.
+:::
+
+```{python}
+#| label: setup
+#| code-summary: "Setup: the café's sales and the method from this post"
+import sys; sys.path.insert(0, "../..")
+import numpy as np
+import matplotlib.pyplot as plt
+from figures.sketch import sketch
+from figures.cafe import cafe_sales, WEEKDAYS, WEEKLY_PATTERN
+
+cafe = cafe_sales()
+WEEKS = 12
+day = cafe.day[: 7 * WEEKS]
+sales = cafe.sales[: 7 * WEEKS].astype(float)
+weekday = cafe.weekday[: 7 * WEEKS]
+
+def moving_average(y, window=7):
+    """Centred moving average: the average of the `window` days around each day.
+    Days too close to either end have no full window, so they get no value (NaN)."""
+    half = window // 2
+    out = np.full(len(y), np.nan)
+    out[half: len(y) - half] = np.convolve(y, np.ones(window) / window, mode="valid")
+    return out
+
+def take_apart(y, weekday):
+    """Split a daily series into trend + weekly effect + leftover."""
+    trend = moving_average(y, 7)
+    effect = np.array([np.nanmean((y - trend)[weekday == d]) for d in range(7)])
+    seasonal = effect[weekday]
+    leftover = y - trend - seasonal
+    return trend, effect, seasonal, leftover
+
+trend, effect, seasonal, leftover = take_apart(sales, weekday)
+
+def line_with_dots(ax, x, y, colour, ms=3):
+    """A line with a dot on each day. The dots skip xkcd's white halo,
+    which would otherwise chop the line into dashes."""
+    ax.plot(x, y, "-", lw=1.2, color=colour)
+    ax.plot(x, y, "o", ms=ms, color=colour, path_effects=[])
+```
+
+## The question
+
+A small café opened on Monday, 3 March 2025. Every evening the owner writes
+down how many cups of coffee were sold that day. Here are the first 12 weeks:
+
+```{python}
+#| label: fig-sales
+#| fig-cap: "Cups sold each day for the café's first 12 weeks."
+with sketch():
+    fig, ax = plt.subplots(figsize=(9, 3.2))
+    line_with_dots(ax, day, sales, "#1e1e1e")
+    ax.set_xlabel("day since opening")
+    ax.set_ylabel("cups sold")
+    ax.set_xticks([1, 15, 29, 43, 57, 71, 84])
+    plt.tight_layout()
+    plt.show()
+```
+
+A list of measurements taken one after another in time, like this one, is
+called a **time series**. Daily sales, hourly temperatures and monthly electricity
+bills are all time series.
+
+The owner wants to know how many cups to prepare next week. That's
+*forecasting*, and the rest of this series is about how to do it well. But
+first, look at the picture. The line climbs, and it zigzags. Which parts of that
+are real patterns, and which are luck?
+
+**How do you take a series like this apart into pieces you can understand?**
+
+## The idea, without symbols
+
+First, what makes a time series special: **the order is the information.**
+In the [bias-variance post](../bias-variance/index.qmd), you could shuffle the
+plants and nothing would change. Shuffle the café's days and the story is gone:
+
+```{python}
+#| label: fig-shuffled
+#| fig-cap: "Top: the 84 days in order. Bottom: exactly the same 84 numbers, shuffled. Same values, no story."
+rng = np.random.default_rng(1)
+with sketch():
+    fig, axes = plt.subplots(2, 1, figsize=(9, 4.6), sharex=True, sharey=True)
+    line_with_dots(axes[0], day, sales, "#1e1e1e")
+    axes[0].set_title("in order")
+    line_with_dots(axes[1], day, rng.permutation(sales), "#868e96")
+    axes[1].set_title("shuffled")
+    axes[1].set_xlabel("day")
+    for ax in axes:
+        ax.set_ylabel("cups")
+    plt.tight_layout()
+    plt.show()
+```
+
+Most time series, the café's included, are made of three ingredients added
+together:
+
+- **Trend: the slow drift.** Word about the café spreads, so each week brings a
+  few more customers than the last.
+- **Seasonality: a rhythm that repeats on the calendar.** Here it's a weekly
+  rhythm: Mondays are quiet and Saturdays are busy. "Seasonal" doesn't have to
+  mean summer and winter. Any rhythm with a fixed length counts. Electricity use
+  peaks every evening, and ice cream sales peak every summer.
+- **Leftover: everything else.** A rainy afternoon, a nearby concert. This is the
+  luck.
+
+Here is the café's series split into those three ingredients, using the method
+from this post:
+
+```{python}
+#| label: fig-parts
+#| fig-cap: "The sales (top) split into a trend, a weekly rhythm, and a small leftover. Add the bottom three rows together and you get the top row back. Every row covers the same range of cups, so the sizes compare fairly."
+with sketch():
+    fig, axes = plt.subplots(4, 1, figsize=(9, 8), sharex=True)
+    rows = [(sales, "sales", "#1e1e1e", (80, 170)),
+            (trend, "trend", "#e03131", (80, 170)),
+            (seasonal, "weekly rhythm", "#1971c2", (-45, 45)),
+            (leftover, "leftover", "#2f9e44", (-45, 45))]
+    for ax, (values, name, colour, ylim) in zip(axes, rows):
+        if name == "trend":
+            ax.plot(day, values, "-", lw=1.8, color=colour)
+        else:
+            line_with_dots(ax, day, values, colour, ms=2.5)
+        ax.set_ylabel(name)
+        ax.set_ylim(*ylim)
+    axes[-1].set_xlabel("day since opening")
+    plt.tight_layout()
+    plt.show()
+```
+
+An analogy: picture the water level at a pier. The tide slowly rises over a few
+hours (trend), waves lift and drop the water every few seconds (rhythm), and now
+and then a passing boat sends a splash (luck). The analogy breaks in one place:
+ocean waves don't come at exact times, but the café's rhythm does. Saturday
+comes round every seven days without fail, and that regularity is what lets us pull it
+out.
+
+How do we pull the ingredients apart? With one trick: **average over a whole
+week.** Any seven days in a row contain each weekday exactly once, so the busy
+days and the quiet days cancel out, and what's left is the trend. Take the trend
+away and you are left with rhythm plus luck. Average all the Mondays together and
+the luck mostly cancels, leaving the Monday rhythm. Whatever is still left after
+that is the leftover.
+
+::: {.callout-note title="In plain words"}
+A time series is usually a slow drift (trend) plus a rhythm that repeats on the
+calendar (seasonality) plus luck. Averaging over one full rhythm reveals the
+trend; averaging the same weekday together reveals the rhythm.
+:::
+
+## Now the math, one step at a time
+
+Two symbols to start:
+
+- $t$: the day number. Opening day is $t = 1$, the next day is $t = 2$, and so on.
+- $y_t$: the cups sold on day $t$. The small $t$ says which day. For example,
+  $y_1 = 91$ and $y_6 = 117$.
+
+Now give each ingredient a letter. $T_t$ is the trend on day $t$, $S_t$ is the
+weekly effect for day $t$'s weekday (the same number for every Monday), and
+$R_t$ is the leftover ("R" for remainder):
+
+$$
+y_t = T_t + S_t + R_t
+$$
+
+*In words: each day's sales are the trend, plus that weekday's usual effect,
+plus some luck.*
+
+**Step 1: the trend.** Average the seven days centred on day $t$: the three days
+before it, the day itself, and the three days after:
+
+$$
+T_t \approx \frac{y_{t-3} + y_{t-2} + y_{t-1} + y_t + y_{t+1} + y_{t+2} + y_{t+3}}{7}
+$$
+
+*In words: the trend on a day is the average of the week around it.*
+
+The wavy equals sign $\approx$ means "approximately": this is our estimate of the
+trend, not the exact truth. This is called a **moving average**, because the
+seven-day window moves along the series one day at a time. The first three and
+last three days have no full week around them, so they get no trend value.
+
+**Step 2: the weekly effect.** Subtract the trend, then average by weekday:
+
+$$
+S_{\text{Mon}} = \text{average of } (y_t - T_t) \text{ over all the Mondays}
+$$
+
+*In words: how far Mondays sit above or below the trend, on average.*
+
+The same goes for Tuesday, Wednesday and the rest, giving seven numbers in all.
+
+**Step 3: the leftover.**
+
+$$
+R_t = y_t - T_t - S_t
+$$
+
+*In words: whatever the trend and the weekday don't explain.*
+
+This recipe assumes the weekly swing stays the same size as sales grow. When
+swings grow along with the sales, people multiply the ingredients together
+instead of adding them. The steps are the same idea.
+
+## Work one example by hand
+
+The café's first two weeks:
+
+| Day | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | Mon | Tue | Wed | Thu | Fri | Sat | Sun | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+| Cups | 91 | 92 | 97 | 103 | 107 | 117 | 114 | 96 | 101 | 104 | 106 | 118 | 124 | 121 |
+
+**Trend on day 4** (a Thursday): average days 1 to 7.
+
+$$
+T_4 = \frac{91 + 92 + 97 + 103 + 107 + 117 + 114}{7} = \frac{721}{7} = 103
+$$
+
+**Trend on day 6** (a Saturday): average days 3 to 9.
+
+$$
+T_6 = \frac{97 + 103 + 107 + 117 + 114 + 96 + 101}{7} = \frac{735}{7} = 105
+$$
+
+**Trend on day 11** (a Thursday): average days 8 to 14.
+
+$$
+T_{11} = \frac{96 + 101 + 104 + 106 + 118 + 124 + 121}{7} = \frac{770}{7} = 110
+$$
+
+The same recipe gives the trend for every day from 4 to 11. Pick one and check it:
+
+| Day | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|
+| Trend | 103 | 103.71 | 105 | 106 | 106.43 | 108 | 109 | 110 |
+
+**Thursday effect.** We have two Thursdays with a trend value:
+
+- Day 4: $103 - 103 = 0$ (right on the trend).
+- Day 11: $106 - 110 = -4$ (four cups below).
+- Average: $(0 + (-4)) / 2 = -2$. Thursdays sell about 2 cups below the trend.
+
+**Saturday effect.** Only day 6 has a trend value: $117 - 105 = +12$. Saturdays
+sell about 12 cups above the trend.
+
+**Leftover on day 11:** $R_{11} = 106 - 110 - (-2) = -2$. Two cups short. Just luck.
+
+Now the reveal. I made these numbers up from a trend that rises by one cup a
+day (100 on day 1, up to 113 on day 14), a weekly pattern of Mon −10, Tue −8,
+Wed −5, Thu −2, Fri +5, Sat +12, Sun +8, and a cup or two of luck. With a
+pencil and two weeks of data we found Thursday's −2 and Saturday's +12 exactly,
+and every trend value lands within one cup of the truth.
+
+## See it
+
+Why must the window be exactly one week long? Drag the slider and watch the red
+line. Try 5, then 7, then 10, then 14.
+
+```{python}
+#| label: ojs-data
+#| code-summary: "Hand the 12 weeks of sales to the interactive chart"
+ojs_define(cafe12={"day": [int(d) for d in day], "sales": [int(s) for s in sales]})
+```
+
+```{ojs}
+//| echo: false
+viewof windowDays = Inputs.range([1, 14], {value: 5, step: 1, label: "window (days)"})
+```
+
+```{ojs}
+//| echo: false
+//| label: fig-window
+//| fig-cap: "The moving average for any window length. Only whole weeks (7 or 14 days) flatten the weekly zigzag. Any other length counts some weekdays more often than others, so part of the rhythm leaks into the line."
+{
+  const rows = transpose(cafe12);
+  const avg = [];
+  for (let i = 0; i + windowDays <= rows.length; i++) {
+    const slice = rows.slice(i, i + windowDays);
+    avg.push({day: d3.mean(slice, d => d.day), cups: d3.mean(slice, d => d.sales)});
+  }
+  const chart = Plot.plot({
+    width: 720, height: 320, marginTop: 35, marginLeft: 55, marginBottom: 45,
+    style: {fontFamily: "'Humor Sans', 'Comic Neue', 'Comic Sans MS', cursive", fontSize: "14px", background: "white"},
+    x: {label: "day since opening", labelAnchor: "center", labelArrow: "none"},
+    y: {label: "cups sold", domain: [80, 170], labelArrow: "none"},
+    marks: [
+      Plot.ruleY([80], {stroke: "#1e1e1e", strokeWidth: 2}), Plot.ruleX([0], {stroke: "#1e1e1e", strokeWidth: 2}),
+      Plot.line(rows, {x: "day", y: "sales", stroke: "#adb5bd", strokeWidth: 1}),
+      Plot.dot(rows, {x: "day", y: "sales", fill: "#1e1e1e", r: 2}),
+      Plot.line(avg, {x: "day", y: "cups", stroke: "#e03131", strokeWidth: 2.5})
+    ]
+  });
+  return sketchify(chart);
+}
+```
+
+```{ojs}
+//| echo: false
+md`**${windowDays}-day window:** ${
+  windowDays === 1 ? "a window of one day is just the sales themselves."
+  : windowDays % 7 === 0 ? "every weekday appears equally often, so the busy and quiet days cancel and only the trend is left."
+  : "some weekdays appear more often than others, so part of the weekly zigzag leaks into the average."}`
+```
+
+```{ojs}
+//| echo: false
+// Give an Observable Plot chart the same hand-drawn wobble as the matplotlib figures.
+sketchify = (svg) => {
+  const id = "wobble-" + Math.random().toString(36).slice(2);
+  const ns = "http://www.w3.org/2000/svg";
+  const defs = document.createElementNS(ns, "defs");
+  defs.innerHTML = `<filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`;
+  svg.prepend(defs);
+  svg.querySelectorAll("path, line, circle").forEach(el => el.setAttribute("filter", `url(#${id})`));
+  return svg;
+}
+```
+
+And here are the seven weekday effects worked out from all 12 weeks, next to the
+pattern I built into the café:
+
+```{python}
+#| label: fig-weekdays
+#| fig-cap: "The weekly effects found from 12 weeks of sales (bars) and the true pattern built into the data (black marks). Every weekday is within one cup."
+with sketch():
+    fig, ax = plt.subplots(figsize=(7, 3.6))
+    colours = ["#1971c2" if e < 0 else "#e03131" for e in effect]
+    ax.bar(WEEKDAYS, effect, color=colours, alpha=0.7, width=0.6, label="found from the data")
+    ax.scatter(WEEKDAYS, WEEKLY_PATTERN, marker="_", s=900, color="#1e1e1e", lw=3, zorder=3, label="true pattern")
+    ax.axhline(0, color="#1e1e1e", lw=1)
+    ax.set_ylabel("cups above / below trend")
+    ax.legend(frameon=False, loc="upper left")
+    plt.tight_layout()
+    plt.show()
+
+print("found:", ", ".join(f"{d} {e:+.1f}" for d, e in zip(WEEKDAYS, effect)))
+print("true: ", ", ".join(f"{d} {e:+d}" for d, e in zip(WEEKDAYS, WEEKLY_PATTERN)))
+print(f"largest miss: {np.max(np.abs(effect - WEEKLY_PATTERN)):.1f} cups")
+```
+
+## Where this shows up in ML
+
+- **Calendar inputs.** Day of the week, month and holiday flags are among the most
+  useful inputs in real forecasting models, because they hand the model the
+  rhythm directly.
+- **Ready-made tools.** Python's `statsmodels` library does exactly this post's recipe
+  (`seasonal_decompose`). It also offers STL, a sturdier version that lets the
+  rhythm change slowly over time. Meta's Prophet forecaster models a series as trend
+  plus seasonality plus holidays.
+- **A first forecast.** "Sell what we sold on the same weekday last week" already
+  uses the rhythm. It's called the *seasonal naive* forecast, and it is the
+  first baseline every fancy model has to beat. We will meet it when we get to
+  classical forecasting methods.
+- **Inside modern models.** Several neural forecasters build this split in.
+  DLinear and Autoformer separate the trend with a moving average, just like step
+  1, and N-BEATS has separate trend and seasonality blocks. DLinear will come
+  back later in the series, as an example of a simple model beating complicated ones.
+
+Next in the series: the leftover. Is it pure luck, or does yesterday's luck tell
+us something about today? That's **autocorrelation**, together with
+**stationarity**: what has to stay the same for the past to say anything about the future.
+
+## Recap
+
+- A time series is a list of measurements in time order, and the order is the
+  information.
+- Most series are a trend plus a rhythm that repeats on the calendar (seasonality)
+  plus leftover luck.
+- A moving average over exactly one full rhythm (seven days for a weekly one)
+  cancels the rhythm and reveals the trend.
+- Subtract the trend, average each weekday, and you have the rhythm. What's
+  left over is the luck.
