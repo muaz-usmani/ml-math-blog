@@ -3,5 +3,9 @@
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
   "terminal.integrated.env.windows": {
     "QUARTO_PYTHON": "${workspaceFolder}/.venv/Scripts/python.exe"
+  },
+  "terminal.integrated.env.osx": {
+    "QUARTO_PYTHON": "${workspaceFolder}/.venv/bin/python",
+    "PATH": "${workspaceFolder}/.venv/bin:${env:PATH}"
   }
 }

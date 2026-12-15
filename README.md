@@ -51,6 +51,29 @@ assets/screenshots/       images shared across posts
 4. In VS Code, install the extensions **Quarto** (`quarto.quarto`) and
    **Excalidraw** (`pomdtr.excalidraw-editor`).
 
+### macOS
+
+1. Python environment (tested with Python 3.11):
+   `python3 -m venv .venv`, then `source .venv/bin/activate` and
+   `pip install -r requirements.txt`.
+2. Quarto, inside the project as on Windows: download
+   `quarto-<version>-macos.tar.gz` from
+   https://github.com/quarto-dev/quarto-cli/releases, unpack it into
+   `_tools/quarto/` (`mkdir -p _tools/quarto && tar -xzf quarto-*-macos.tar.gz -C _tools/quarto`),
+   then link it into the venv:
+   `ln -s ../../_tools/quarto/bin/quarto .venv/bin/quarto`.
+   With the venv active, `quarto` then works. (`brew install --cask quarto`
+   also works, but it asks for an admin password.)
+3. Set `QUARTO_PYTHON`: `export QUARTO_PYTHON=$PWD/.venv/bin/python`.
+   VS Code terminals in this folder already do this and put `.venv/bin` on
+   the PATH (see `.vscode/settings.json`).
+4. In VS Code, choose `.venv/bin/python` as the Python interpreter (the
+   shared settings point to the Windows path), and install the two
+   extensions above.
+5. Fonts: the plots use Comic Sans MS, which comes with macOS. Don't install
+   Humor Sans or Comic Neue: matplotlib tries them first, so the lettering
+   in your new figures would differ from the published ones.
+
 ## Writing a post
 
 1. Copy `posts/_template` to `posts/<topic-slug>`.
