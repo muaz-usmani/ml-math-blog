@@ -15,6 +15,10 @@ Curious people who know high-school algebra but not linear algebra or calculus n
 5. **Honest.** Every number in the text comes from the code that draws the figures. Analogies say where they break. No "it can be shown that…".
 6. **Short beats complete.** Aim for about a 10-minute read. Optional depth (proofs, side notes) goes in collapsible callouts (`collapse="true"`). If a topic needs more than that, split it into two posts.
 
+## Series in progress
+
+- **Time series modeling:** roadmap, decisions and status in `posts/_series-time-series.md`. Read it before planning the next post in the series, and update its status table after each post is agreed or published.
+
 ## Workflow for a new post
 
 1. The user gives a topic.
