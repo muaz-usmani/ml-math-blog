@@ -2,6 +2,7 @@
 title: "Taking a time series apart: trend and seasonality"
 description: "Before you can forecast anything, split the series into a slow drift, a repeating rhythm, and luck. Worked by hand with two weeks of coffee sales."
 date: 2026-12-15
+order: 2
 categories: [time-series]
 ---
 

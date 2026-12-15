@@ -2,6 +2,7 @@
 title: "Does yesterday predict today? Autocorrelation and stationarity"
 description: "How to measure whether a series echoes its own past, and why a trend can fake that echo. Worked by hand with eight days of coffee-shop luck."
 date: 2026-12-15
+order: 3
 categories: [time-series]
 ---
 
@@ -166,13 +167,18 @@ stay the same over time. A trend fakes a strong echo, so take the trend out firs
 Three symbols:
 
 - $y_t$: the series on day $t$. Here, the café's leftover on day $t$.
-- $\bar{y}$ (say "y-bar"): the average of the whole series.
-- $k$: the lag, meaning how many days apart the two days we compare are.
+- $\bar{y}$ (say "y-bar"): the average of the whole series. Here, the average
+  leftover, which is close to 0 (lucky and unlucky days roughly cancel).
+- $k$: the lag, meaning how many days apart the two days we compare are. It's a
+  gap in days, not a value: $k = 1$ compares each day with the day before, and
+  $k = 7$ with the same day a week earlier.
 
 **Step 1: distances from the average.** For each day, work out $y_t - \bar{y}$:
 how far above (positive) or below (negative) the average that day was.
 
 **Step 2: multiply each day's distance by the distance $k$ days earlier.**
+Here $y_{t-k}$ is the leftover $k$ days before day $t$. For example, with $k = 1$
+and $t = 96$ it is $y_{95}$, the day before.
 
 $$
 (y_t - \bar{y}) \times (y_{t-k} - \bar{y})

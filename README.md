@@ -58,7 +58,13 @@ assets/screenshots/       images shared across posts
    it opens in the Excalidraw editor. Reference it in the post like any image.
 3. Preview with live reload: `quarto preview posts/<topic-slug>/index.qmd -M draft-mode:visible`
    (without `-M draft-mode:visible`, a post still marked `draft: true` previews as a blank page).
-4. Remove `draft: true` when it's ready, then `quarto render`; the site is in `_site/`.
+4. Set `order:` in the front matter to the next number after the latest post
+   (the home page lists posts by it, in reading order).
+5. Remove `draft: true` when it's ready, then `quarto render`; the site is in `_site/`.
+
+**Editing a post that's already published:** render that post on its own first,
+`quarto render posts/<topic-slug>/index.qmd`. Posts are frozen (`_freeze/`), so a
+whole-site render reuses the stored copy and your text changes won't show up.
 
 ## Publishing
 

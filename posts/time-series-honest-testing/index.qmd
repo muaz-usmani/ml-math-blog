@@ -2,6 +2,7 @@
 title: "Testing a forecast honestly: splits that respect time"
 description: "Why shuffling your data flatters a forecast, how a handy average quietly cheats, and how to test the way you'll really forecast: one week at a time."
 date: 2026-12-15
+order: 4
 categories: [time-series]
 ---
 

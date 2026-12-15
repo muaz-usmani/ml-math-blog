@@ -2,6 +2,7 @@
 title: "TOPIC: the one-line question this post answers"
 description: "One sentence a curious non-expert would click on."
 date: 2027-01-01
+order: 99           # reading order on the home page: the next number after the latest post
 categories: [topic-area]
 draft: true
 ---

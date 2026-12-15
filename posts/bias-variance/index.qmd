@@ -2,6 +2,7 @@
 title: "Bias vs. variance: is your model too stiff or too jumpy?"
 description: "How to tell whether a model is underfitting or overfitting, and what to do about each, worked out with a pencil and twelve plants."
 date: 2026-12-15
+order: 1
 categories: [model-evaluation, fundamentals]
 ---
 

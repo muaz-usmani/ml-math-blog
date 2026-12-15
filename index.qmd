@@ -2,7 +2,7 @@
 title: "No Magic, Just Math"
 listing:
   contents: posts
-  sort: "date desc"
+  sort: "order"
   type: default
   categories: true
 page-layout: full

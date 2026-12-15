@@ -33,6 +33,8 @@ Curious people who know high-school algebra but not linear algebra or calculus n
 3. **Stop and let the user review the plan.** Do not start the post until they agree.
 4. Write the post, render it, look at every figure, and check every number in the text against the code's output.
 5. The user reviews; publish only when they say so (steps in README.md). New posts start with `draft: true`.
+6. Every post has an `order:` number in its front matter; the home page lists posts by it, in reading order. A new post takes the next number after the latest one.
+7. Editing the text of a post that was already rendered: render that post on its own first (`quarto render posts/<slug>/index.qmd --no-execute-daemon`). With `freeze`, a whole-site render reuses the stored copy in `_freeze/`, old text included.
 
 ## How posts are written
 
