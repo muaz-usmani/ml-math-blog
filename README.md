@@ -59,4 +59,19 @@ assets/screenshots/       images shared across posts
 3. Preview with live reload: `quarto preview`
 4. Remove `draft: true` when it's ready, then `quarto render`; the site is in `_site/`.
 
-Publishing (GitHub Pages, Netlify, Quarto Pub) is not set up yet.
+## Publishing
+
+The site is published with GitHub Pages at
+https://muaz-usmani.github.io/ml-math-blog/, served from the `gh-pages` branch
+(Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`).
+
+To publish changes, commit them, then run:
+
+```
+quarto render --no-execute-daemon
+quarto publish gh-pages --no-render --no-browser
+```
+
+This pushes the built `_site/` to `gh-pages`; never edit that branch by hand.
+The site updates a few minutes later. (`--no-execute-daemon` avoids a
+connection error with Quarto's background Python kernel on this machine.)
