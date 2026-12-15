@@ -1,0 +1,412 @@
+---
+title: "Testing a forecast honestly: splits that respect time"
+description: "Why shuffling your data flatters a forecast, how a handy average quietly cheats, and how to test the way you'll really forecast: one week at a time."
+date: 2026-12-15
+categories: [time-series]
+---
+
+::: {.callout-note appearance="simple"}
+Part of the series on **time series modeling**. Previous posts:
+[taking a series apart](../time-series-trend-seasonality/index.qmd) and
+[autocorrelation and stationarity](../time-series-autocorrelation/index.qmd).
+This is the last of the basics.
+:::
+
+```{python}
+#| label: setup
+#| code-summary: "Setup: the café, and the forecasting rule used in this post"
+import sys; sys.path.insert(0, "../..")
+import numpy as np
+import matplotlib.pyplot as plt
+from figures.sketch import sketch
+from figures.cafe import cafe_sales
+
+cafe = cafe_sales()
+sales = cafe.sales.astype(float)
+weekday = cafe.weekday
+N = len(sales)
+START = 28        # the first forecast is made on the evening of day 28, a Sunday
+NEAREST = 14      # how many nearby days the rule averages
+
+def centred_average(y, window=7):
+    """Average of the `window` days around each day (needs days on BOTH sides)."""
+    half = window // 2
+    valid = np.convolve(y, np.ones(window) / window, mode="valid")
+    out = np.full(len(y), np.nan)
+    out[half: half + len(valid)] = valid
+    return out
+
+def weekday_effects(known):
+    """The weekday effects from the first post, using only the days marked as known."""
+    y = np.where(known, sales, np.nan)
+    away = y - centred_average(y)       # NaN wherever a week touches an unknown day
+    return np.array([np.nanmean(away[weekday == d]) for d in range(7)])
+
+def level_plus_weekday(t, known_days, effect):
+    """Forecast day t: the typical day nearby (average of the NEAREST known days,
+    weekday effect taken out), plus day t's weekday effect."""
+    nearest = known_days[np.argsort(np.abs(known_days - t))[:NEAREST]]
+    level = np.mean(sales[nearest] - effect[weekday[nearest]])
+    return level + effect[weekday[t]]
+
+def mae(misses):
+    """Mean absolute error: the average size of a miss, in cups."""
+    return np.nanmean(np.abs(misses))
+```
+
+## The question
+
+The café now has two years of daily sales. Every Sunday night the owner wants a
+forecast for the coming week, to know how much milk and how many beans to order.
+And they want to know one more thing before trusting it: **how far off will the
+forecast be, on average?**
+
+To find out, you hold some days back, forecast them, and compare the forecasts with
+what really happened. The question is *which* days to hold back. Here are two ways
+to set up the exam:
+
+```{python}
+#| label: fig-splits
+#| fig-cap: "Two ways to hold back test days (red) from the two years. Top: a random fifth of the days, shuffled in among the training days (grey). Bottom: the last 13 weeks, after every training day."
+rng = np.random.default_rng(0)
+shuffled_test = np.zeros(N, bool)
+shuffled_test[START + rng.choice(N - START, (N - START) // 5, replace=False)] = True
+time_test = np.arange(N) >= N - 13 * 7
+with sketch():
+    fig, axes = plt.subplots(2, 1, figsize=(9, 2.6), sharex=True)
+    for ax, test, title in [(axes[0], shuffled_test, "shuffled split"),
+                            (axes[1], time_test, "time split")]:
+        ax.vlines(cafe.day[~test], 0, 1, color="#ced4da", lw=1)
+        ax.vlines(cafe.day[test], 0, 1, color="#e03131", lw=1.2)
+        ax.set_yticks([])
+        ax.spines["left"].set_visible(False)
+        ax.set_title(title, fontsize=13)
+    axes[1].set_xlabel("day since opening")
+    plt.tight_layout()
+    plt.show()
+```
+
+The top one is how most machine-learning tutorials split data: shuffle, then set
+aside a random fifth. **Is that a fair exam for a forecast?** This post shows that it
+isn't, and what to do instead.
+
+## The idea, without symbols
+
+On Sunday night, the owner knows every day up to Sunday and nothing after it. A
+forecast can only use the past. So the test has to work the same way: **only ever
+score a forecast on days that come after everything it was allowed to see.**
+
+There are two ways to break that rule without noticing.
+
+**Trap 1: shuffling.** In the top timeline, almost every red test day has grey
+training days *after* it. A model that looks at nearby days to judge how busy the
+café is will happily use next week's sales to "predict" this week. It scores well
+in the test, then does worse on a real Sunday night, when next week hasn't happened.
+
+**Trap 2: inputs that peek.** Even with a fair split, an *input* to the model can
+carry the future in with it. The series has already built one: the centred moving
+average from the [first post](../time-series-trend-seasonality/index.qmd) averages
+three days before *and three days after* each day. That's perfect for understanding
+the past, but if you feed it to a forecast, the forecast is reading tomorrow's sales.
+
+The fix is to test the way you'll forecast: **walk forward.** Stand on a Sunday,
+use only the days so far, forecast the next seven, and check them. Then move to the
+next Sunday and repeat, all the way through the data. Every forecast in the test is
+one the owner could really have made.
+
+An analogy: marking a student's weather forecast for next week after they've read next
+week's newspapers. Their score says nothing about how good they'll be at forecasting.
+The analogy breaks in one place: the student knows they cheated, but a model never
+does. The peeking is built into the *test setup*, so the setup is what you have to check.
+
+::: {.callout-note title="In plain words"}
+A forecast may only use what was known when it was made, so test it the same way:
+train on the past, score on the future, and step forward through time. A score that
+looks too good usually means the test let the model peek.
+:::
+
+## Now the math, one step at a time
+
+Three symbols:
+
+- $T$: the **forecast origin**, the last day whose sales you know (a Sunday, for
+  the owner).
+- $h$: the **horizon**, meaning how many days ahead you are forecasting. Monday is
+  $h = 1$, Sunday is $h = 7$.
+- $\hat{y}_{T+h}$ ("y-hat"): the forecast for day $T + h$, made on day $T$.
+  As before, $y_t$ is what was really sold on day $t$.
+
+The whole post is one rule:
+
+$$
+\hat{y}_{T+h} \text{ may use only } y_1, y_2, \dots, y_T
+$$
+
+*In words: a forecast made on day $T$ can use the sales up to day $T$ and nothing later.*
+
+To score a set of $n$ forecasts, add up the sizes of the misses and divide by $n$.
+The bars $|\;|$ mean "the size, ignoring the sign": $|-3| = 3$ and $|3| = 3$.
+
+$$
+\text{MAE} = \frac{|y_1 - \hat{y}_1| + |y_2 - \hat{y}_2| + \dots + |y_n - \hat{y}_n|}{n}
+$$
+
+*In words: on average, how many cups the forecast was off by.*
+
+This is the **mean absolute error**. Unlike the squared error in the
+[bias-variance post](../bias-variance/index.qmd), it is in plain cups, so
+"MAE = 3" reads as "three cups off on an average day".
+
+**Walk-forward testing**, step by step:
+
+1. Set $T$ to the first Sunday you want to test from.
+2. Using only $y_1, \dots, y_T$, forecast $h = 1, 2, \dots, 7$.
+3. Record the seven misses.
+4. Move $T$ on by a week, and repeat until the data runs out.
+5. The MAE over all the recorded misses is the honest score.
+
+## Work one example by hand
+
+The café's weeks 2 to 4, straight from the data:
+
+| | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+|---|---|---|---|---|---|---|---|
+| Week 2 (days 8–14) | 96 | 101 | 104 | 106 | 118 | 124 | 121 |
+| **Week 3 (days 15–21), to forecast** | 103 | 107 | 110 | 111 | 119 | 125 | 124 |
+| Week 4 (days 22–28) | 111 | 111 | 114 | 119 | 128 | 135 | 129 |
+
+To keep the pencil work short, use the simplest rule there is: **forecast each day as
+the same weekday last week.**
+
+**Honest**, standing on Sunday, day 14 ($T = 14$). Week 2 is the latest week known,
+so the forecasts are week 2's numbers. The misses (week 3 minus forecast):
+
+$$
+7,\; 6,\; 6,\; 5,\; 1,\; 1,\; 3 \qquad \text{MAE} = \frac{29}{7} \approx 4.1 \text{ cups}
+$$
+
+**Peeking.** Now pretend week 3 was hidden by a shuffle, so weeks 2 *and 4* are both
+in the training data. A sensible-looking rule averages the same weekday the week
+before and the week after. Monday: $(96 + 111) / 2 = 103.5$. The whole week:
+103.5, 106, 109, 112.5, 123, 129.5, 125. The misses:
+
+$$
+0.5,\; 1,\; 1,\; 1.5,\; 4,\; 4.5,\; 1 \qquad \text{MAE} = \frac{13.5}{7} \approx 1.9 \text{ cups}
+$$
+
+```{python}
+#| label: fig-hidden-week
+#| fig-cap: "Weeks 2 to 4, with week 3 hidden (open circles are what really happened). Blue: the honest forecast, made on day 14. Red: the peeking forecast, which averaged in week 4. It hugs the truth because it saw where sales went next."
+days = np.arange(8, 29)
+week2, week3, week4 = sales[7:14], sales[14:21], sales[21:28]
+honest, peeking = week2, (week2 + week4) / 2
+w3 = np.arange(15, 22)
+with sketch():
+    fig, ax = plt.subplots(figsize=(9, 3.6))
+    ax.axvspan(14.5, 21.5, color="#868e96", alpha=0.12, lw=0)
+    ax.text(18, 138, "week 3: hidden", ha="center", color="#495057")
+    ax.plot(days, sales[7:28], "-", color="#ced4da", lw=1.2)
+    ax.plot(np.r_[8:15, 22:29], np.r_[week2, week4], "o", color="#1e1e1e", ms=5, path_effects=[])
+    ax.plot(w3, week3, "o", mfc="white", mec="#1e1e1e", ms=7, mew=1.5, path_effects=[], label="what really happened")
+    ax.plot(w3, honest, "x--", color="#1971c2", ms=7, mew=2, label=f"honest (MAE {mae(week3 - honest):.1f})")
+    ax.plot(w3, peeking, "x--", color="#e03131", ms=7, mew=2, label=f"peeking (MAE {mae(week3 - peeking):.1f})")
+    ax.set_xticks([8, 15, 22, 28])
+    ax.set_xlabel("day since opening")
+    ax.set_ylabel("cups sold")
+    ax.set_ylim(85, 142)
+    ax.legend(frameon=False, loc="lower right", fontsize=11)
+    plt.tight_layout()
+    plt.show()
+```
+
+Peeking halves the error, on paper. But on the real Sunday night of day 14, week 4
+hasn't happened yet, so the owner can never actually use that forecast.
+
+## See it
+
+Now the full two years, with a slightly smarter rule, **level + weekday**: estimate
+how busy the café is lately (the average of the 14 nearest known days, with the
+weekday effect from the first post taken out), then add the weekday effect back in.
+We test the *same rule* three ways:
+
+- **Shuffled split:** hide a random fifth of the days and forecast them from the
+  rest. The "14 nearest days" can come from either side.
+- **Walk-forward:** every Sunday from day 28 on, forecast the next 7 days from the
+  past only.
+- **Leaky input:** walk forward, but measure "how busy lately" with the centred
+  7-day average, which reaches three days into the future.
+
+And because the café is made up, we can also work out the **best possible** score:
+a forecaster who knows the café's exact recipe (trend, rhythms, and how luck fades)
+still can't predict the new luck each day.
+
+```{python}
+#| label: simulate
+#| code-summary: "Test the level + weekday rule three ways, and work out the best possible score"
+# 1. Shuffled split, repeated with 10 different shuffles.
+shuffled_misses = []
+for _ in range(10):
+    hidden = np.zeros(N, bool)
+    hidden[START + rng.choice(N - START, (N - START) // 5, replace=False)] = True
+    known_days, effect = np.where(~hidden)[0], weekday_effects(~hidden)
+    shuffled_misses += [sales[t] - level_plus_weekday(t, known_days, effect) for t in np.where(hidden)[0]]
+
+# 2-4. Walk forward: every Sunday night T, forecast the next 7 days.
+truth = cafe.trend + cafe.weekly + cafe.yearly      # the recipe, minus the luck
+centred = centred_average(sales)                     # peeks 3 days ahead
+origins = np.arange(START, N - 6, 7)
+forecasts, walk_misses, leaky_misses, best_misses = [], [], [], []
+for T in origins:
+    known_days, effect = np.arange(T), weekday_effects(np.arange(N) < T)
+    week = np.arange(T, T + 7)
+    f = np.array([level_plus_weekday(t, known_days, effect) for t in week])
+    forecasts.append(f)
+    walk_misses += list(sales[week] - f)
+    leaky_misses += list(sales[week] - (centred[week] + effect[weekday[week]]))
+    best_misses += list(sales[week] - (truth[week] + 0.5 ** np.arange(1, 8) * cafe.noise[T - 1]))
+
+scores = {"shuffled split": mae(shuffled_misses), "leaky input": mae(leaky_misses),
+          "walk-forward": mae(walk_misses), "best possible": mae(best_misses)}
+for name, score in scores.items():
+    print(f"{name:15s} MAE {score:.2f} cups")
+print(f"shuffled split flatters by {1 - scores['shuffled split'] / scores['walk-forward']:.0%}")
+```
+
+```{python}
+#| label: fig-scores
+#| fig-cap: "The same forecasting rule, scored three ways (average miss in cups, lower looks better). The dashed line is the best any forecaster could do, even knowing the café's exact recipe. The two tests that peek land below it, which is impossible for a real forecast. Only walk-forward gives a believable number."
+with sketch():
+    fig, ax = plt.subplots(figsize=(8, 3.2))
+    names = ["shuffled split", "leaky input", "walk-forward"]
+    colours = ["#e03131", "#e03131", "#1971c2"]
+    ax.barh(names, [scores[n] for n in names], color=colours, alpha=0.8, height=0.55, path_effects=[])
+    best = scores["best possible"]
+    ax.axvline(best, color="#1e1e1e", ls="--", lw=1.5)
+    ax.text(best, -0.6, f"best possible ({best:.2f})", ha="center", va="bottom", fontsize=11)
+    for i, n in enumerate(names):
+        ax.text(max(scores[n], best) + 0.07, i, f"{scores[n]:.2f}", va="center", fontsize=12)
+    ax.set_ylim(2.5, -0.95)
+    ax.set_xlim(0, 3.5)
+    ax.set_xlabel("average miss (cups)")
+    plt.tight_layout()
+    plt.show()
+```
+
+Same rule, same data. The shuffled split says the rule is off by about 2.0 cups;
+walking forward says 2.9. The shuffle flatters it by almost 30%, and the owner
+would have ordered for a forecast that was better on paper than it ever is on a
+Sunday night. The leaky input does even "better" (1.7), beating a forecaster who
+knows the true recipe (2.1). Whenever a score beats what should be possible, suspect a peek.
+
+Walk-forward testing, one Sunday at a time. Drag the slider to move the forecast
+origin. Grey is everything the owner knows, red is the forecast for the coming
+week, and the open circles are what then really happened.
+
+```{python}
+#| code-summary: "Hand the walk-forward forecasts to the interactive chart"
+ojs_define(walk={
+    "day": [int(d) for d in cafe.day],
+    "sales": [int(s) for s in sales],
+    "origins": [int(T) for T in origins],                  # day T is the Sunday the forecast is made
+    "dates": [str(cafe.date[T - 1]) for T in origins],
+    "forecasts": [[round(float(v), 1) for v in f] for f in forecasts],
+})
+```
+
+```{ojs}
+//| echo: false
+viewof week = Inputs.range([1, walk.origins.length], {value: 1, step: 1, label: "forecast week"})
+```
+
+```{ojs}
+//| echo: false
+//| label: fig-walk
+//| fig-cap: "Walk-forward testing. On each Sunday (dashed line), the rule sees only the grey days and forecasts the next seven (red). Then the real sales (open circles) arrive, the misses are recorded, and the origin moves on a week."
+{
+  const T = walk.origins[week - 1];                       // the forecast is made on the evening of day T
+  const x0 = Math.max(0, T - 42);                         // show up to six weeks of history
+  const past = d3.range(x0, T).map(i => ({day: walk.day[i], cups: walk.sales[i]}));
+  const next = d3.range(0, 7).map(h => ({day: walk.day[T + h], cups: walk.sales[T + h], forecast: walk.forecasts[week - 1][h]}));
+  const font = "'Humor Sans', 'Comic Neue', 'Comic Sans MS', cursive";
+  const lo = Math.floor(Math.min(...past.map(d => d.cups), ...next.map(d => Math.min(d.cups, d.forecast))) / 10) * 10 - 5;
+  const hi = Math.ceil(Math.max(...past.map(d => d.cups), ...next.map(d => Math.max(d.cups, d.forecast))) / 10) * 10 + 5;
+  const chart = Plot.plot({
+    width: 700, height: 300, marginTop: 35, marginLeft: 55, marginBottom: 45,
+    style: {fontFamily: font, fontSize: "14px", background: "white"},
+    x: {label: "day since opening", labelAnchor: "center", labelArrow: "none", domain: [x0, T + 8]},
+    y: {label: "cups sold", domain: [lo, hi], labelArrow: "none"},
+    marks: [
+      Plot.ruleY([lo], {stroke: "#1e1e1e", strokeWidth: 2}),
+      Plot.ruleX([x0], {stroke: "#1e1e1e", strokeWidth: 2}),
+      Plot.ruleX([T + 0.5], {stroke: "#868e96", strokeDasharray: "5,4", strokeWidth: 1.5}),
+      Plot.line(past, {x: "day", y: "cups", stroke: "#adb5bd", strokeWidth: 1.5}),
+      Plot.dot(past, {x: "day", y: "cups", fill: "#868e96", r: 2.5}),
+      Plot.line(next, {x: "day", y: "forecast", stroke: "#e03131", strokeWidth: 2.5}),
+      Plot.dot(next, {x: "day", y: "forecast", fill: "#e03131", r: 3}),
+      Plot.dot(next, {x: "day", y: "cups", stroke: "#1e1e1e", fill: "white", r: 4.5, strokeWidth: 1.5})
+    ]
+  });
+  return sketchify(chart);
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const T = walk.origins[week - 1];
+  const missesThisWeek = d3.range(0, 7).map(h => Math.abs(walk.sales[T + h] - walk.forecasts[week - 1][h]));
+  const allSoFar = d3.range(0, week).flatMap(w => d3.range(0, 7).map(h =>
+      Math.abs(walk.sales[walk.origins[w] + h] - walk.forecasts[w][h])));
+  return md`**Forecast made on Sunday ${walk.dates[week - 1]} (day ${T}).** This week's average miss: ${d3.mean(missesThisWeek).toFixed(1)} cups. Average over ${week > 1 ? `the ${week} weeks` : "the first week"} so far: **${d3.mean(allSoFar).toFixed(2)} cups**.`;
+}
+```
+
+```{ojs}
+//| echo: false
+// Give an Observable Plot chart the same hand-drawn wobble as the matplotlib figures.
+sketchify = (svg) => {
+  const id = "wobble-" + Math.random().toString(36).slice(2);
+  const ns = "http://www.w3.org/2000/svg";
+  const defs = document.createElementNS(ns, "defs");
+  defs.innerHTML = `<filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`;
+  svg.prepend(defs);
+  svg.querySelectorAll("path, line, circle").forEach(el => el.setAttribute("filter", `url(#${id})`));
+  return svg;
+}
+```
+
+Drag the slider all the way right and the running average settles on the
+walk-forward score from @fig-scores. Some weeks the forecast is spot on, and some
+weeks the luck runs against it. That spread is exactly what an honest test is supposed
+to show.
+
+## Where this shows up in ML
+
+- **Ready-made tools.** scikit-learn's `TimeSeriesSplit` makes train/test splits where
+  the test always comes after the training data. Forecasting libraries call
+  walk-forward testing *backtesting* or *rolling-origin cross-validation*: for example
+  `cross_validation` in Nixtla's statsforecast and `historical_forecasts` in darts.
+- **Everyday leaks to watch for:** smoothing that looks both ways (like our centred
+  average); rescaling with the average of the *whole* series, future included;
+  filling a missing day by drawing a line to a later value; and using the weather that
+  actually happened instead of the weather forecast you would have had on the day.
+- **Neural networks, later in the series:** the validation data is always a chunk
+  *after* the training data, and every score from here on is walk-forward.
+- **Baselines:** "same weekday last week", the rule we used by hand, is called the
+  *seasonal naive* forecast. It is the yardstick for the next step of the series,
+  classical forecasting methods: any model worth using has to beat it in an honest
+  walk-forward test.
+
+## Recap
+
+- A forecast can only use the past, so its test must too: train on earlier days,
+  score on later ones.
+- Shuffling the days lets a model peek at the future. On the café it made the same
+  rule look almost 30% better than it really is.
+- Inputs can peek too. The centred moving average reads three days ahead, so it
+  belongs in analysing the past, never in a forecast.
+- Walk-forward testing (forecast a week, check it, move on a week) gives the honest
+  number. A score better than what's possible is a sign of a leak.

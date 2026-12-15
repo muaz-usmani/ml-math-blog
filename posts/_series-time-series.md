@@ -44,5 +44,6 @@ A step becomes more than one post when it holds more than one idea (see
 |---|---|---|---|
 | 1a | Trend and seasonality | `posts/time-series-trend-seasonality/` | published 2026-12-15 |
 | 1b | Autocorrelation and stationarity | `posts/time-series-autocorrelation/` | published 2026-12-15 |
-| 1c | Train/test splits that respect time | | **next: plan it** |
-| 2+ | Steps 2–9 | | |
+| 1c | Train/test splits that respect time | `posts/time-series-honest-testing/` | published 2026-12-15 |
+| 2 | Classical baselines | | **next: decide how to split step 2, then plan its first post** |
+| 3+ | Steps 3–9 | | |
