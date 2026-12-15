@@ -4,6 +4,7 @@
     "items": [
       "/posts/bias-variance/index.html",
       "/posts/time-series-autocorrelation/index.html",
+      "/posts/time-series-honest-testing/index.html",
       "/posts/time-series-trend-seasonality/index.html"
     ]
   }
