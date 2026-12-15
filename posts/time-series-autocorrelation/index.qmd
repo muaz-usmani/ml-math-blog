@@ -157,14 +157,27 @@ them averaged 1.9 cups below: still slow, but a bit less than half as slow.
 
 That tilt is called **autocorrelation**: "auto" because the series is compared
 with itself, "correlation" because we measure how much two things move together.
-I'll call it the series' **echo**. One number, explained below, measures how
-strong the tilt is: 1 means a perfect diagonal line, 0 means a round cloud. For
-the real order in @fig-lag1 it comes out at 0.50; for the shuffled days, −0.02.
+That's a mouthful, so I'll call it the series' **echo**. Shout in a canyon and
+your voice comes back a moment later, fainter. Here a day's luck comes back the
+next day, fainter: after a slow day, the next day tends to be slow too, but less
+so.
+
+The echo is one number, worked out step by step below, that says how strong
+that comeback is. How to read it:
+
+- **1:** today repeats yesterday exactly, and every dot sits on one diagonal line.
+- **0.5:** roughly half of yesterday's surprise is still there today. That's the
+  café: the days 4.3 cups below expected were followed by days 1.9 below.
+- **0:** nothing comes back, and the dots make a round cloud.
+- **Below 0:** a busy day tends to be followed by a quiet one: a seesaw, not a
+  streak.
+
+In @fig-lag1, the real order scores 0.50 and the shuffled days −0.02.
 
 You can compare days further apart too: today against two days ago, or a week
-ago. The gap is called the **lag**. A canyon echo works the same way: each bounce
-comes back weaker, just as the echo two days apart is weaker than the echo one
-day apart. The analogy breaks in one place: a canyon sends back the sound itself,
+ago. The gap is called the **lag**. Like a canyon echo that fades with each
+bounce, the echo two days apart is weaker than the echo one day apart. The
+analogy breaks in one place: a canyon sends back the sound itself,
 while here only a *tendency* carries over. A slow Monday makes a slow Tuesday
 more likely, not certain.
 
