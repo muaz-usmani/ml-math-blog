@@ -94,26 +94,72 @@ cloud tilts upward. Shuffling the days, as in the previous post, is the test:
 
 ```{python}
 #| label: fig-lag1
-#| fig-cap: "Each dot is one day: yesterday's leftover (across) against today's (up). Left: real order, so the cloud tilts. Right: the same days shuffled, so the tilt is gone."
+#| fig-cap: "Each dot is one day: yesterday's leftover (across) against today's (up). The shaded corners are where the two days agree: both busy, or both slow. Left: the real order, so most dots sit in the shaded corners and the cloud tilts. Right: the same days shuffled, so the dots spread evenly and the tilt is gone."
 rng = np.random.default_rng(2)
 luck_all = leftover[~np.isnan(leftover)]
+shuffled = rng.permutation(luck_all)
+LIM = 12
+corners = [(+1, +1, "busy after\nbusy"), (-1, -1, "slow after\nslow"),
+           (-1, +1, "busy after\nslow"), (+1, -1, "slow after\nbusy")]
 with sketch():
-    fig, axes = plt.subplots(1, 2, figsize=(9, 4.3), sharex=True, sharey=True)
-    for ax, values, title, colour in [(axes[0], luck_all, "in order", "#1e1e1e"),
-                                      (axes[1], rng.permutation(luck_all), "shuffled", "#868e96")]:
-        ax.scatter(values[:-1], values[1:], s=8, alpha=0.5, color=colour, path_effects=[])
-        ax.set_title(f"{title}: echo {echo(values, 1):.2f}")
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.6), sharex=True, sharey=True)
+    for ax, values, title, colour in [(axes[0], luck_all, "real order", "#1e1e1e"),
+                                      (axes[1], shuffled, "shuffled", "#868e96")]:
+        yesterday, today = values[:-1], values[1:]
+        for sx, sy, label in corners:
+            if sx == sy:                  # the two corners where the days agree
+                ax.add_patch(plt.Rectangle((0, 0), sx * LIM, sy * LIM, color="#ffec99",
+                                           alpha=0.5, lw=0, zorder=0))
+            n = np.sum((np.sign(yesterday) == sx) & (np.sign(today) == sy))
+            ax.text(sx * (LIM - 0.6), sy * (LIM - 0.6), f"{label}\n{n} days", fontsize=9,
+                    ha="right" if sx > 0 else "left", va="top" if sy > 0 else "bottom")
+        ax.axhline(0, color="#adb5bd", lw=1)
+        ax.axvline(0, color="#adb5bd", lw=1)
+        ax.scatter(yesterday, today, s=8, alpha=0.5, color=colour, path_effects=[])
+        ax.set_title(title)
         ax.set_xlabel("yesterday's leftover")
+        ax.set_xlim(-LIM, LIM)
+        ax.set_ylim(-LIM, LIM)
         ax.set_aspect("equal")
+    # one dot from the days worked by hand below: day 101, after day 100
+    y100, y101 = leftover[99], leftover[100]
+    axes[0].scatter([y100], [y101], s=70, facecolor="none", edgecolor="#f08c00", lw=2.5, zorder=5)
+    axes[0].annotate(f"day 101:\nyesterday {y100:.1f},\ntoday {y101:.1f}", (y100, y101),
+                     xytext=(-11, 4), fontsize=9, color="#f08c00",
+                     arrowprops=dict(arrowstyle="->", color="#f08c00", lw=1.5))
     axes[0].set_ylabel("today's leftover")
     plt.tight_layout()
     plt.show()
+
+for name, values in [("real order", luck_all), ("shuffled", shuffled)]:
+    agree = np.mean(np.sign(values[:-1]) == np.sign(values[1:]))
+    print(f"{name}: {len(values) - 1} pairs, {agree:.0%} in the shaded corners, echo {echo(values, 1):.2f}")
+slow = luck_all[:-1] < -3
+print(f"the {slow.sum()} days more than 3 cups below expected averaged {luck_all[:-1][slow].mean():.1f}; "
+      f"the days after them averaged {luck_all[1:][slow].mean():.1f}")
 ```
+
+**How to read it.** Take day 101 (circled), one of the outlined days in
+@fig-streaks. The day before, day 100, was about 2 cups below expected; day 101
+itself was about 1 cup below. So its dot goes 2 to the left and 1 down, in the
+bottom-left corner: a slow day after a slow day. Do that for all 639 pairs of
+neighbouring days and you get the left cloud.
+
+Now count corners. If yesterday told you nothing, a dot would be as likely to
+land in one corner as another, and about half would fall in the two shaded
+corners where the days agree. That's what the shuffled panel shows: 49%. In the
+real order it's 69%. The extra dots in the shaded corners are what make the cloud
+lean from bottom-left to top-right.
+
+That answers the owner's question in cups. Take the 87 days that were more than
+3 cups below expected; on average they were 4.3 cups below. The days right after
+them averaged 1.9 cups below: still slow, but a bit less than half as slow.
 
 That tilt is called **autocorrelation**: "auto" because the series is compared
 with itself, "correlation" because we measure how much two things move together.
 I'll call it the series' **echo**. One number, explained below, measures how
-strong the tilt is: 1 means a perfect diagonal line, 0 means a round cloud.
+strong the tilt is: 1 means a perfect diagonal line, 0 means a round cloud. For
+the real order in @fig-lag1 it comes out at 0.50; for the shuffled days, −0.02.
 
 You can compare days further apart too: today against two days ago, or a week
 ago. The gap is called the **lag**. A canyon echo works the same way: each bounce
