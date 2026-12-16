@@ -1,0 +1,402 @@
+---
+title: "The RNN cell: how a network remembers"
+description: "One small rule, used over and over: squash a mix of the old memory and the new input. Turn the dials and watch a network remember and forget."
+date: 2026-12-16
+order: 5
+categories: [neural-networks]
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup: the cell, and the example worked by hand"
+import sys; sys.path.insert(0, "../..")
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
+from figures.sketch import sketch
+
+def rnn_cell(inputs, w, u, b=0.0, squash=True):
+    """Run one-number memory through the inputs: h = tanh(w*h + u*x + b), starting at 0."""
+    h, memory = 0.0, []
+    for x in inputs:
+        z = w * h + u * x + b
+        h = np.tanh(z) if squash else z
+        memory.append(h)
+    return np.array(memory)
+
+week = [1, 0, 0, -1, 0]          # great day, nothing, nothing, bad day, nothing
+W, U = 0.5, 1.0
+memory = rnn_cell(week, W, U)
+before = [W * h_old + U * x for h_old, x in zip(np.r_[0, memory[:-1]], week)]
+for t, (x, z, h) in enumerate(zip(week, before, memory), 1):
+    print(f"step {t}: input {x:+d}  before squash {z:+.2f}  memory {h:+.2f}")
+```
+
+## The question
+
+A friend tells you about their week, one day at a time. Monday was great. Tuesday,
+nothing much. Wednesday, nothing. Thursday was bad. Friday, nothing. How has their
+week been?
+
+You don't replay every day in your head to answer. You carry **one running
+feeling** about the week, and each new day nudges it. That's all a recurrent neural
+network (RNN) does: it reads a sequence one step at a time and keeps a small
+memory. The **cell** is the piece that runs at every step.
+
+```{python}
+#| label: fig-cell
+#| fig-cap: "An RNN cell. Each step, today's input goes in, a new memory comes out, and that memory is fed back in at the next step."
+with sketch():
+    fig, ax = plt.subplots(figsize=(8, 3.6))
+    ax.set_xlim(-3.2, 6.2); ax.set_ylim(-2.3, 2.1); ax.set_aspect("equal"); ax.axis("off")
+    arrow = dict(arrowstyle="-|>", lw=2, color="#1e1e1e", mutation_scale=18)
+    ax.add_patch(FancyBboxPatch((-1, -0.6), 2, 1.2, boxstyle="round,pad=0.08",
+                                fc="#fff3bf", ec="#1e1e1e", lw=2))
+    ax.text(0, 0, "cell", ha="center", va="center", fontsize=18)
+    ax.annotate("", xy=(0, -0.7), xytext=(0, -1.75), arrowprops={**arrow, "color": "#2f9e44"})
+    ax.text(0, -2.1, "today's input", ha="center", fontsize=13, color="#2f9e44")
+    ax.annotate("", xy=(3.4, 0), xytext=(1.1, 0), arrowprops={**arrow, "color": "#1971c2"})
+    ax.text(3.55, 0, "new memory", va="center", fontsize=13, color="#1971c2")
+    ax.plot([2.3, 2.3, 0], [0, 1.5, 1.5], color="#1971c2", lw=2)
+    ax.annotate("", xy=(0, 0.7), xytext=(0, 1.5), arrowprops={**arrow, "color": "#1971c2"})
+    ax.text(1.15, 1.7, "fed back in next step", ha="center", fontsize=13, color="#1971c2")
+    plt.show()
+```
+
+## The idea, without symbols
+
+Each step, the cell does three things:
+
+1. **Fade the old memory** a little: multiply it by a dial.
+2. **Add today's input**, scaled by a second dial.
+3. **Squash** the total so it stays between −1 and +1.
+
+The result is the new memory, and the same cell, with the **same two dials**, runs
+again on the next step. A dial (called a *weight*) is just a number that something gets
+multiplied by. Training a network means finding good dial settings, but here we'll set
+them by hand.
+
+The analogy breaks in two places. You know what your feeling about the week
+*means*. A trained cell's memory means whatever turned out to be useful, often nothing
+a person can name. And you can choose to remember a big day for months, while a cell
+forgets at a fixed pace set by its dial.
+
+::: {.callout-note title="In plain words"}
+An RNN cell is one small rule used over and over: new memory = squash(dial × old
+memory + dial × new input). It uses the same dials at every step.
+:::
+
+## Now the math, one step at a time
+
+- $t$: the step number (day 1, 2, 3, …).
+- $x_t$: the input at step $t$. Here +1 for a great day, −1 for a bad one, 0 for nothing.
+- $h_t$: the memory after step $t$ ("h" for *hidden*: the network keeps it to itself).
+  $h_{t-1}$ is the memory from the step before, and it starts at $h_0 = 0$.
+- $w$: the memory dial. $u$: the input dial. $b$: a constant nudge, called the
+  *bias*. We keep $b = 0$ in this post.
+- $\tanh$ (say "tanch"): the squash. Any number goes in, a number between −1 and +1
+  comes out. Small numbers pass almost unchanged ($\tanh(0.18) = 0.18$), big ones are
+  flattened ($\tanh(1) = 0.76$, $\tanh(3) = 0.995$).
+
+$$
+h_t = \tanh(w \cdot h_{t-1} + u \cdot x_t + b)
+$$
+
+*In words: the new memory is the squashed sum of the faded old memory and the scaled
+new input.*
+
+Try one step yourself. The defaults are step 2 of the example below: old memory
+0.76, input 0.
+
+```{ojs}
+//| echo: false
+viewof one = Inputs.form({
+  h: Inputs.range([-1, 1], {value: 0.76, step: 0.01, label: "old memory"}),
+  x: Inputs.range([-1, 1], {value: 0, step: 0.1, label: "today's input"}),
+  w: Inputs.range([-2, 2], {value: 0.5, step: 0.05, label: "memory dial w"}),
+  u: Inputs.range([-2, 2], {value: 1, step: 0.05, label: "input dial u"})
+})
+```
+
+```{ojs}
+//| echo: false
+//| label: fig-step
+//| fig-cap: "One step of the cell. The red dot is the new memory: the sum before the squash (across) goes through the squash curve (blue). The grey dashed line is what you'd get with no squash."
+{
+  const z = one.w * one.h + one.u * one.x;
+  const hNew = Math.tanh(z);
+  const curve = d3.range(-4, 4.001, 0.05).map(v => ({z: v, h: Math.tanh(v)}));
+  return sketchify(Plot.plot({
+    width: 700, height: 320, marginTop: 35, marginLeft: 55, marginRight: 20, marginBottom: 45,
+    style: {fontFamily: font, fontSize: "14px", background: "white"},
+    x: {domain: [-4, 4], label: "before the squash: w × old memory + u × input", labelAnchor: "center", labelArrow: "none"},
+    y: {domain: [-1.2, 1.2], label: "new memory", labelArrow: "none", ticks: [-1, -0.5, 0, 0.5, 1]},
+    marks: [
+      Plot.ruleY([-1.2], {stroke: pens.ink, strokeWidth: 2}),
+      Plot.ruleX([-4], {stroke: pens.ink, strokeWidth: 2}),
+      Plot.ruleY([-1, 1], {stroke: "#ced4da", strokeDasharray: "4,4"}),
+      Plot.line([{z: -1.2, h: -1.2}, {z: 1.2, h: 1.2}], {x: "z", y: "h", stroke: "#adb5bd", strokeWidth: 1.5, strokeDasharray: "6,4"}),
+      Plot.text([{z: 1.05, h: 1.1}], {x: "z", y: "h", text: () => "no squash", textAnchor: "end", fill: "#868e96", fontSize: 13}),
+      Plot.line(curve, {x: "z", y: "h", stroke: pens.blue, strokeWidth: 2.5}),
+      Plot.text([{z: 3.9, h: 0.85}], {x: "z", y: "h", text: () => "squash (tanh)", textAnchor: "end", fill: pens.blue, fontSize: 13}),
+      Plot.ruleX([z], {y1: -1.2, y2: hNew, stroke: pens.red, strokeDasharray: "5,4", strokeWidth: 1.5}),
+      Plot.ruleY([hNew], {x1: -4, x2: z, stroke: pens.red, strokeDasharray: "5,4", strokeWidth: 1.5}),
+      Plot.dot([{z, h: hNew}], {x: "z", y: "h", r: 6, fill: pens.red}),
+      Plot.text([{z, h: hNew}], {x: "z", y: "h", text: () => hNew.toFixed(2), dy: hNew >= 0 ? -16 : 16, fill: pens.red, fontSize: 15, fontWeight: "bold"})
+    ]
+  }));
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const z = one.w * one.h + one.u * one.x;
+  const f = v => v < 0 ? `(${v.toFixed(2)})` : v.toFixed(2);
+  const comment = Math.abs(z) > 2 ? "That's a big total, so the squash flattens it hard: anything past about ±2 comes out close to ±1."
+                : Math.abs(z) < 0.3 ? "That's a small total, so it passes through the squash almost unchanged."
+                : "";
+  return md`**${f(one.w)} × ${f(one.h)} + ${f(one.u)} × ${f(one.x)} = ${z.toFixed(2)}**, squashed: **${Math.tanh(z).toFixed(2)}**. ${comment}`;
+}
+```
+
+## Work one example by hand
+
+The friend's week is `+1, 0, 0, −1, 0`. Take $w = 0.5$, $u = 1$, $b = 0$, and start
+with an empty memory, $h_0 = 0$.
+
+| step | input $x_t$ | $0.5 \cdot h_{t-1} + x_t$ | memory $h_t$ |
+|---|---|---|---|
+| 1 | +1 | 0 + 1 = 1.00 | $\tanh(1.00) =$ **0.76** |
+| 2 | 0 | 0.5 × 0.76 + 0 = 0.38 | $\tanh(0.38) =$ **0.36** |
+| 3 | 0 | 0.5 × 0.36 + 0 = 0.18 | $\tanh(0.18) =$ **0.18** |
+| 4 | −1 | 0.5 × 0.18 − 1 = −0.91 | $\tanh(-0.91) =$ **−0.72** |
+| 5 | 0 | 0.5 × (−0.72) + 0 = −0.36 | $\tanh(-0.36) =$ **−0.35** |
+
+The great Monday fades by about half each quiet day. Then Thursday's
+bad day outweighs what's left of it, and the week ends on a slightly sour note.
+
+Drawn out step by step, this is called **unrolling** the cell:
+
+```{python}
+#| label: fig-unrolled
+#| fig-cap: "The same cell unrolled over the five days. It's one cell with one pair of dials (w = 0.5, u = 1), run five times, not five different cells. The numbers on the arrows are the memory passed along."
+with sketch():
+    fig, ax = plt.subplots(figsize=(11, 3.2))
+    ax.set_xlim(-2.4, 14.2); ax.set_ylim(-2.1, 1.6); ax.set_aspect("equal"); ax.axis("off")
+    arrow = dict(arrowstyle="-|>", lw=2, mutation_scale=16)
+    gap = 2.7
+    passed = np.r_[0, memory]
+    for i, x in enumerate(week):
+        cx = i * gap
+        ax.add_patch(FancyBboxPatch((cx - 0.6, -0.45), 1.2, 0.9, boxstyle="round,pad=0.06",
+                                    fc="#fff3bf", ec="#1e1e1e", lw=2))
+        ax.text(cx, 0, "cell", ha="center", va="center", fontsize=14)
+        ax.text(cx, 0.75, f"step {i + 1}", ha="center", fontsize=12, color="#495057")
+        ax.annotate("", xy=(cx, -0.55), xytext=(cx, -1.4), arrowprops={**arrow, "color": "#2f9e44"})
+        ax.text(cx, -1.8, f"{x:+d}" if x else "0", ha="center", fontsize=14, color="#2f9e44")
+        start = cx - gap + 0.7 if i else -2.3
+        ax.annotate("", xy=(cx - 0.7, 0), xytext=(start, 0), arrowprops={**arrow, "color": "#1971c2"})
+        ax.text((start + cx - 0.7) / 2, 0.15, f"{passed[i]:.2f}" if i else "0",
+                ha="center", va="bottom", fontsize=13, color="#1971c2")
+    end = (len(week) - 1) * gap
+    ax.annotate("", xy=(end + 2.0, 0), xytext=(end + 0.7, 0), arrowprops={**arrow, "color": "#1971c2"})
+    ax.text(end + 1.35, 0.15, f"{memory[-1]:.2f}", ha="center", va="bottom", fontsize=13, color="#1971c2")
+    plt.show()
+```
+
+## See it
+
+Now the whole cell, over ten steps. **Click a column of the inputs** to change it
+(0 → +1 → −1 → 0), move the dials, and switch the squash off and on.
+
+```{ojs}
+//| echo: false
+viewof play = Inputs.form({
+  w: Inputs.range([-1.5, 1.5], {value: 0.5, step: 0.05, label: "memory dial w"}),
+  u: Inputs.range([-2, 2], {value: 1, step: 0.05, label: "input dial u"}),
+  squash: Inputs.radio(["on", "off"], {value: "on", label: "squash"})
+})
+```
+
+```{ojs}
+//| echo: false
+viewof xs = {
+  const state = [1, 0, 0, -1, 0, 0, 0, 0, 0, 0];
+  const wrap = html`<div style="cursor: pointer" title="click a column to change it"></div>`;
+  const draw = () => wrap.replaceChildren(sketchify(inputChart(state)));
+  wrap.addEventListener("click", e => {
+    const r = wrap.querySelector("svg").getBoundingClientRect();
+    const px = (e.clientX - r.left) * strip.width / r.width;
+    const t = Math.floor((px - strip.left) / (strip.width - strip.left - strip.right) * 10);
+    if (t < 0 || t > 9) return;
+    state[t] = state[t] === 0 ? 1 : state[t] === 1 ? -1 : 0;
+    draw();
+    wrap.value = state.slice();
+    wrap.dispatchEvent(new Event("input", {bubbles: true}));
+  });
+  draw();
+  wrap.value = state.slice();
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+//| label: fig-play
+//| fig-cap: "The cell run over ten steps. Top: the inputs (click to change). Bottom: the memory after each step. With the squash off, the dashed lines show the ±1 limits the squash would have kept it inside."
+{
+  const h = runCell(xs, play.w, play.u, play.squash === "on");
+  const data = h.map((v, i) => ({t: i + 1, h: v}));
+  const on = play.squash === "on";
+  const lo = on ? -1.25 : Math.min(-1.25, d3.min(h) * 1.15 - 0.1);
+  const hi = on ? 1.25 : Math.max(1.25, d3.max(h) * 1.15 + 0.1);
+  const label = v => Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2);
+  return sketchify(Plot.plot({
+    width: strip.width, height: 300, marginTop: 35, marginLeft: strip.left, marginRight: strip.right, marginBottom: 45,
+    style: {fontFamily: font, fontSize: "14px", background: "white"},
+    x: {domain: [0.5, 10.5], ticks: d3.range(1, 11), label: "step", labelAnchor: "center", labelArrow: "none"},
+    y: {domain: [lo, hi], label: "memory", labelArrow: "none"},
+    marks: [
+      Plot.ruleY([lo], {stroke: pens.ink, strokeWidth: 2}),
+      Plot.ruleX([0.5], {stroke: pens.ink, strokeWidth: 2}),
+      Plot.ruleY([0], {stroke: "#ced4da"}),
+      !on ? Plot.ruleY([-1, 1], {stroke: "#adb5bd", strokeDasharray: "5,4", strokeWidth: 1.5}) : null,
+      Plot.line(data, {x: "t", y: "h", stroke: pens.blue, strokeWidth: 2.5}),
+      Plot.dot(data, {x: "t", y: "h", r: 4.5, fill: pens.blue}),
+      Plot.text(data, {x: "t", y: "h", text: d => label(d.h), lineAnchor: "bottom", dy: -10, fill: pens.blue, fontSize: 13,
+                       filter: d => d.h >= 0}),
+      Plot.text(data, {x: "t", y: "h", text: d => label(d.h), lineAnchor: "top", dy: 10,
+                       fill: pens.blue, fontSize: 13, filter: d => d.h < 0})
+    ]
+  }));
+}
+```
+
+```{ojs}
+//| echo: false
+md`${playNote(xs, play.w, play.u, play.squash === "on")}`
+```
+
+Things to try:
+
+- **Slide $w$ towards 1.** The great Monday is remembered for longer.
+- **Set $w$ to 0.** No memory at all: each step only sees its own input.
+- **Make $w$ negative.** The memory flips sign every step.
+- **Set $w$ to 1.5 and turn the squash off,** then back on. Without the squash the
+  memory runs away. With it, the cell gets stuck and can't forget.
+
+```{ojs}
+//| echo: false
+// Helpers for the two interactive figures.
+font = "'Humor Sans', 'Comic Neue', 'Comic Sans MS', cursive"
+pens = ({ink: "#1e1e1e", red: "#e03131", blue: "#1971c2", green: "#2f9e44"})
+strip = ({width: 700, left: 55, right: 20})
+
+runCell = (inputs, w, u, squash) => {
+  let h = 0;
+  return inputs.map(x => (h = squash ? Math.tanh(w * h + u * x) : w * h + u * x));
+}
+
+inputChart = (state) => {
+  const data = state.map((x, i) => ({t: i + 1, x}));
+  return Plot.plot({
+    width: strip.width, height: 150, marginTop: 25, marginLeft: strip.left, marginRight: strip.right, marginBottom: 30,
+    style: {fontFamily: font, fontSize: "14px", background: "white"},
+    x: {domain: [0.5, 10.5], ticks: d3.range(1, 11), label: null},
+    y: {domain: [-1.4, 1.4], ticks: [-1, 0, 1], label: "input", labelArrow: "none"},
+    marks: [
+      Plot.ruleX([0.5], {stroke: pens.ink, strokeWidth: 2}),
+      Plot.ruleY([0], {stroke: "#ced4da"}),
+      Plot.ruleX(d3.range(1, 10).map(t => t + 0.5), {stroke: "#f1f3f5"}),
+      Plot.ruleX(data.filter(d => d.x !== 0), {x: "t", y1: 0, y2: "x", strokeWidth: 22,
+                 stroke: d => d.x > 0 ? pens.green : pens.red}),
+      Plot.text(data, {x: "t", y: d => d.x === 0 ? 0.3 : d.x * 1.25, text: d => d.x > 0 ? "+1" : d.x < 0 ? "−1" : "0",
+                       fontSize: 13, fill: pens.ink})
+    ]
+  });
+}
+
+// The one-line note under the playground: what the dials are doing right now.
+playNote = (inputs, w, u, squash) => {
+  const f = v => v.toFixed(2);
+  if (u === 0) return `With **u = 0** the cell ignores its inputs, so the memory stays at 0.`;
+  if (w === 0) return `With **w = 0** there's no memory at all: each step's memory is just that step's input, squashed.`;
+  if (!squash && Math.abs(w) > 1) {
+    const h = runCell(inputs, w, u, false);
+    return `Without the squash, **w = ${f(w)}** multiplies the memory by ${f(w)} at every step, so it keeps growing: by step 10 it is **${h[9].toFixed(1)}**, and nothing stops it.`;
+  }
+  if (squash && Math.abs(w) > 1) {
+    let p = 1;
+    for (let i = 0; i < 500; i++) p = Math.tanh(Math.abs(w) * p);
+    return w > 0
+      ? `With **w = ${f(w)}**, bigger than 1, the squash stops the blow-up, but the cell gets stuck: once anything happens, the memory settles near **±${f(p)}** and never fades back to 0. It can't forget.`
+      : `With **w = ${f(w)}**, the cell gets stuck flipping between **+${f(p)}** and **−${f(p)}** for ever. It can't forget.`;
+  }
+  // How many quiet steps until a single event fades below a tenth of its size?
+  const first = squash ? Math.tanh(u) : u;
+  let h = first, n = 0;
+  while (Math.abs(h) >= 0.1 * Math.abs(first) && n < 200) { h = squash ? Math.tanh(w * h) : w * h; n++; }
+  const fade = n >= 200 ? "more than 200 quiet steps" : `${n} quiet step${n === 1 ? "" : "s"}`;
+  if (w < 0) return `**w = ${f(w)}** is negative, so the memory flips sign at every quiet step: a great day is remembered as bad the next day, then good again. It fades below a tenth of its size after ${fade}.`;
+  if (!squash && w === 1) return `With **w = 1** and no squash, nothing is ever forgotten: every input stays in the memory at full size.`;
+  return `Each quiet step keeps **${f(w)}** of the memory${squash ? " (a little less, after the squash)" : ""}, so a single event fades below a tenth of its size after **${fade}**.`;
+}
+
+// Give an Observable Plot chart the same hand-drawn wobble as the matplotlib figures.
+sketchify = (svg) => {
+  const id = "wobble-" + Math.random().toString(36).slice(2);
+  const ns = "http://www.w3.org/2000/svg";
+  const defs = document.createElementNS(ns, "defs");
+  defs.innerHTML = `<filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`;
+  svg.prepend(defs);
+  svg.querySelectorAll("path, line, circle").forEach(el => el.setAttribute("filter", `url(#${id})`));
+  return svg;
+}
+```
+
+## Where this shows up in ML
+
+- **The same rule, bigger.** PyTorch's `torch.nn.RNN` computes exactly this:
+  tanh of (dials × old memory + dials × input + nudges). The only differences are that
+  it keeps many memory numbers at once, and that training sets the dials.
+- **Why LSTMs and GRUs exist.** You saw the plain cell forget a great day within a few
+  steps unless $w$ is close to 1, and get stuck if $w$ goes past 1. That narrow
+  window also makes it hard to *train* the cell to link things far apart.
+  LSTM and GRU cells add extra dials, called *gates*, that decide at each step how
+  much to keep and how much to let in.
+- **Before transformers,** cells like these powered machine translation, speech
+  recognition and phone keyboards' next-word suggestions.
+
+::: {.callout-tip title="Many memory numbers at once" collapse="true"}
+A real cell keeps a list of memory numbers, say 64 of them. Each new memory number is
+the squash of **its own** mix of all 64 old ones, plus its own mix of the inputs, plus
+its own nudge. That's 64 × 64 = 4,096 memory dials, usually written as a table
+(a *matrix*) $W$:
+
+$$
+\mathbf{h}_t = \tanh(W \mathbf{h}_{t-1} + U \mathbf{x}_t + \mathbf{b})
+$$
+
+*In words: the same rule as above, done for every memory number at once.* Bold letters
+mean lists of numbers instead of single numbers.
+:::
+
+::: {.callout-tip title="Seen this before?" collapse="true"}
+In the [autocorrelation post](../time-series-autocorrelation/index.qmd), the café's
+luck followed the rule "today's luck = 0.5 × yesterday's luck + a new shock". That's
+this cell with $w = 0.5$, $u = 1$, the shock as the input, and the squash off. It's
+why the café's luck had an echo that faded within a few days.
+:::
+
+## Recap
+
+- An RNN reads a sequence one step at a time and carries a memory.
+- The cell is one rule: $h_t = \tanh(w \cdot h_{t-1} + u \cdot x_t + b)$. The same
+  dials are used at every step.
+- The memory dial $w$ sets how fast the cell forgets. The squash keeps the memory
+  between −1 and +1.
+- Small $w$ forgets fast. $w$ above 1 explodes without the squash, and gets stuck with it.

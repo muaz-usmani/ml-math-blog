@@ -40,6 +40,10 @@ A step becomes more than one post when it holds more than one idea (see
 
 ## Status
 
+**On hold since 2026-12-16** while a standalone post on the RNN cell
+(`posts/rnn-cell/`) is written. Step 5 can build on that post instead of
+repeating it.
+
 | Post | Topic | Folder | Status |
 |---|---|---|---|
 | 1a | Trend and seasonality | `posts/time-series-trend-seasonality/` | published 2026-12-15 |
