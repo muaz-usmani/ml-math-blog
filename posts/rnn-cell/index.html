@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="dcterms.date" content="2026-12-16">
+<meta name="description" content="One small rule, used over and over: squash a mix of the old memory and the new input. Turn the dials and watch a network remember and forget.">
+
+<title>The RNN cell: how a network remembers – No Magic, Just Math</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-48eea8e06ff06eb442a2daacfce5ac08.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
+  <script>document.addEventListener("DOMContentLoaded", function () {
+ var mathElements = document.getElementsByClassName("math");
+ var macros = [];
+ for (var i = 0; i < mathElements.length; i++) {
+  var texText = mathElements[i].firstChild;
+  if (mathElements[i].tagName == "SPAN") {
+   katex.render(texText.data, mathElements[i], {
+    displayMode: mathElements[i].classList.contains('display'),
+    throwOnError: false,
+    macros: macros,
+    fleqn: false
+   });
+}}});
+  </script>
+  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.css">
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+</head>
+
+<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">No Magic, Just Math</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#the-question" id="toc-the-question" class="nav-link active" data-scroll-target="#the-question">The question</a></li>
+  <li><a href="#the-idea-without-symbols" id="toc-the-idea-without-symbols" class="nav-link" data-scroll-target="#the-idea-without-symbols">The idea, without symbols</a></li>
+  <li><a href="#now-the-math-one-step-at-a-time" id="toc-now-the-math-one-step-at-a-time" class="nav-link" data-scroll-target="#now-the-math-one-step-at-a-time">Now the math, one step at a time</a></li>
+  <li><a href="#work-one-example-by-hand" id="toc-work-one-example-by-hand" class="nav-link" data-scroll-target="#work-one-example-by-hand">Work one example by hand</a></li>
+  <li><a href="#see-it" id="toc-see-it" class="nav-link" data-scroll-target="#see-it">See it</a></li>
+  <li><a href="#where-this-shows-up-in-ml" id="toc-where-this-shows-up-in-ml" class="nav-link" data-scroll-target="#where-this-shows-up-in-ml">Where this shows up in ML</a></li>
+  <li><a href="#recap" id="toc-recap" class="nav-link" data-scroll-target="#recap">Recap</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">The RNN cell: how a network remembers</h1>
+  <div class="quarto-categories">
+    <div class="quarto-category">neural-networks</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    One small rule, used over and over: squash a mix of the old memory and the new input. Turn the dials and watch a network remember and forget.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 16, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div id="setup" class="cell" data-execution_count="1">
+<details class="code-fold">
+<summary>Setup: the cell, and the example worked by hand</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys<span class="op">;</span> sys.path.insert(<span class="dv">0</span>, <span class="st">"../.."</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.patches <span class="im">import</span> FancyBboxPatch</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> figures.sketch <span class="im">import</span> sketch</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rnn_cell(inputs, w, u, b<span class="op">=</span><span class="fl">0.0</span>, squash<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run one-number memory through the inputs: h = tanh(w*h + u*x + b), starting at 0."""</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    h, memory <span class="op">=</span> <span class="fl">0.0</span>, []</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> x <span class="kw">in</span> inputs:</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        z <span class="op">=</span> w <span class="op">*</span> h <span class="op">+</span> u <span class="op">*</span> x <span class="op">+</span> b</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>        h <span class="op">=</span> np.tanh(z) <span class="cf">if</span> squash <span class="cf">else</span> z</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>        memory.append(h)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array(memory)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>week <span class="op">=</span> [<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="op">-</span><span class="dv">1</span>, <span class="dv">0</span>]          <span class="co"># great day, nothing, nothing, bad day, nothing</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>W, U <span class="op">=</span> <span class="fl">0.5</span>, <span class="fl">1.0</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>memory <span class="op">=</span> rnn_cell(week, W, U)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>before <span class="op">=</span> [W <span class="op">*</span> h_old <span class="op">+</span> U <span class="op">*</span> x <span class="cf">for</span> h_old, x <span class="kw">in</span> <span class="bu">zip</span>(np.r_[<span class="dv">0</span>, memory[:<span class="op">-</span><span class="dv">1</span>]], week)]</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> t, (x, z, h) <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="bu">zip</span>(week, before, memory), <span class="dv">1</span>):</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"step </span><span class="sc">{</span>t<span class="sc">}</span><span class="ss">: input </span><span class="sc">{</span>x<span class="sc">:+d}</span><span class="ss">  before squash </span><span class="sc">{</span>z<span class="sc">:+.2f}</span><span class="ss">  memory </span><span class="sc">{</span>h<span class="sc">:+.2f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>step 1: input +1  before squash +1.00  memory +0.76
+step 2: input +0  before squash +0.38  memory +0.36
+step 3: input +0  before squash +0.18  memory +0.18
+step 4: input -1  before squash -0.91  memory -0.72
+step 5: input +0  before squash -0.36  memory -0.35</code></pre>
+</div>
+</div>
+<section id="the-question" class="level2">
+<h2 class="anchored" data-anchor-id="the-question">The question</h2>
+<p>A friend tells you about their week, one day at a time. Monday was great. Tuesday, nothing much. Wednesday, nothing. Thursday was bad. Friday, nothing. How has their week been?</p>
+<p>You don’t replay every day in your head to answer. You carry <strong>one running feeling</strong> about the week, and each new day nudges it. That’s all a recurrent neural network (RNN) does: it reads a sequence one step at a time and keeps a small memory. The <strong>cell</strong> is the piece that runs at every step.</p>
+<div id="cell-fig-cell" class="cell" data-execution_count="2">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> sketch():</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">3.6</span>))</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    ax.set_xlim(<span class="op">-</span><span class="fl">3.2</span>, <span class="fl">6.2</span>)<span class="op">;</span> ax.set_ylim(<span class="op">-</span><span class="fl">2.3</span>, <span class="fl">2.1</span>)<span class="op">;</span> ax.set_aspect(<span class="st">"equal"</span>)<span class="op">;</span> ax.axis(<span class="st">"off"</span>)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    arrow <span class="op">=</span> <span class="bu">dict</span>(arrowstyle<span class="op">=</span><span class="st">"-|&gt;"</span>, lw<span class="op">=</span><span class="dv">2</span>, color<span class="op">=</span><span class="st">"#1e1e1e"</span>, mutation_scale<span class="op">=</span><span class="dv">18</span>)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    ax.add_patch(FancyBboxPatch((<span class="op">-</span><span class="dv">1</span>, <span class="op">-</span><span class="fl">0.6</span>), <span class="dv">2</span>, <span class="fl">1.2</span>, boxstyle<span class="op">=</span><span class="st">"round,pad=0.08"</span>,</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>                                fc<span class="op">=</span><span class="st">"#fff3bf"</span>, ec<span class="op">=</span><span class="st">"#1e1e1e"</span>, lw<span class="op">=</span><span class="dv">2</span>))</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="dv">0</span>, <span class="dv">0</span>, <span class="st">"cell"</span>, ha<span class="op">=</span><span class="st">"center"</span>, va<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">18</span>)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(<span class="dv">0</span>, <span class="op">-</span><span class="fl">0.7</span>), xytext<span class="op">=</span>(<span class="dv">0</span>, <span class="op">-</span><span class="fl">1.75</span>), arrowprops<span class="op">=</span>{<span class="op">**</span>arrow, <span class="st">"color"</span>: <span class="st">"#2f9e44"</span>})</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="dv">0</span>, <span class="op">-</span><span class="fl">2.1</span>, <span class="st">"today's input"</span>, ha<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">13</span>, color<span class="op">=</span><span class="st">"#2f9e44"</span>)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(<span class="fl">3.4</span>, <span class="dv">0</span>), xytext<span class="op">=</span>(<span class="fl">1.1</span>, <span class="dv">0</span>), arrowprops<span class="op">=</span>{<span class="op">**</span>arrow, <span class="st">"color"</span>: <span class="st">"#1971c2"</span>})</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">3.55</span>, <span class="dv">0</span>, <span class="st">"new memory"</span>, va<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">13</span>, color<span class="op">=</span><span class="st">"#1971c2"</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    ax.plot([<span class="fl">2.3</span>, <span class="fl">2.3</span>, <span class="dv">0</span>], [<span class="dv">0</span>, <span class="fl">1.5</span>, <span class="fl">1.5</span>], color<span class="op">=</span><span class="st">"#1971c2"</span>, lw<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(<span class="dv">0</span>, <span class="fl">0.7</span>), xytext<span class="op">=</span>(<span class="dv">0</span>, <span class="fl">1.5</span>), arrowprops<span class="op">=</span>{<span class="op">**</span>arrow, <span class="st">"color"</span>: <span class="st">"#1971c2"</span>})</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">1.15</span>, <span class="fl">1.7</span>, <span class="st">"fed back in next step"</span>, ha<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">13</span>, color<span class="op">=</span><span class="st">"#1971c2"</span>)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-cell" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-cell-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-cell-output-1.png" width="588" height="285" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-cell-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: An RNN cell. Each step, today’s input goes in, a new memory comes out, and that memory is fed back in at the next step.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="the-idea-without-symbols" class="level2">
+<h2 class="anchored" data-anchor-id="the-idea-without-symbols">The idea, without symbols</h2>
+<p>Each step, the cell does three things:</p>
+<ol type="1">
+<li><strong>Fade the old memory</strong> a little: multiply it by a dial.</li>
+<li><strong>Add today’s input</strong>, scaled by a second dial.</li>
+<li><strong>Squash</strong> the total so it stays between −1 and +1.</li>
+</ol>
+<p>The result is the new memory, and the same cell, with the <strong>same two dials</strong>, runs again on the next step. A dial (called a <em>weight</em>) is just a number that something gets multiplied by. Training a network means finding good dial settings, but here we’ll set them by hand.</p>
+<p>The analogy breaks in two places. You know what your feeling about the week <em>means</em>. A trained cell’s memory means whatever turned out to be useful, often nothing a person can name. And you can choose to remember a big day for months, while a cell forgets at a fixed pace set by its dial.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>In plain words
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>An RNN cell is one small rule used over and over: new memory = squash(dial × old memory + dial × new input). It uses the same dials at every step.</p>
+</div>
+</div>
+</section>
+<section id="now-the-math-one-step-at-a-time" class="level2">
+<h2 class="anchored" data-anchor-id="now-the-math-one-step-at-a-time">Now the math, one step at a time</h2>
+<ul>
+<li><span class="math inline">t</span>: the step number (day 1, 2, 3, …).</li>
+<li><span class="math inline">x_t</span>: the input at step <span class="math inline">t</span>. Here +1 for a great day, −1 for a bad one, 0 for nothing.</li>
+<li><span class="math inline">h_t</span>: the memory after step <span class="math inline">t</span> (“h” for <em>hidden</em>: the network keeps it to itself). <span class="math inline">h_{t-1}</span> is the memory from the step before, and it starts at <span class="math inline">h_0 = 0</span>.</li>
+<li><span class="math inline">w</span>: the memory dial. <span class="math inline">u</span>: the input dial. <span class="math inline">b</span>: a constant nudge, called the <em>bias</em>. We keep <span class="math inline">b = 0</span> in this post.</li>
+<li><span class="math inline">\tanh</span> (say “tanch”): the squash. Any number goes in, a number between −1 and +1 comes out. Small numbers pass almost unchanged (<span class="math inline">\tanh(0.18) = 0.18</span>), big ones are flattened (<span class="math inline">\tanh(1) = 0.76</span>, <span class="math inline">\tanh(3) = 0.995</span>).</li>
+</ul>
+<p><span class="math display">
+h_t = \tanh(w \cdot h_{t-1} + u \cdot x_t + b)
+</span></p>
+<p><em>In words: the new memory is the squashed sum of the faded old memory and the scaled new input.</em></p>
+<p>Try one step yourself. The defaults are step 2 of the example below: old memory 0.76, input 0.</p>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="112" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 111;"><span id="cb4-112"><a href="#cb4-112" aria-hidden="true" tabindex="-1"></a>viewof one <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">form</span>({</span>
+<span id="cb4-113"><a href="#cb4-113" aria-hidden="true" tabindex="-1"></a>  <span class="dt">h</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">1</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="fl">0.76</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.01</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"old memory"</span>})<span class="op">,</span></span>
+<span id="cb4-114"><a href="#cb4-114" aria-hidden="true" tabindex="-1"></a>  <span class="dt">x</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">1</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">0</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.1</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"today's input"</span>})<span class="op">,</span></span>
+<span id="cb4-115"><a href="#cb4-115" aria-hidden="true" tabindex="-1"></a>  <span class="dt">w</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">2</span><span class="op">,</span> <span class="dv">2</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="fl">0.5</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.05</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"memory dial w"</span>})<span class="op">,</span></span>
+<span id="cb4-116"><a href="#cb4-116" aria-hidden="true" tabindex="-1"></a>  <span class="dt">u</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">2</span><span class="op">,</span> <span class="dv">2</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.05</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"input dial u"</span>})</span>
+<span id="cb4-117"><a href="#cb4-117" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="124" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 123;"><span id="cb5-124"><a href="#cb5-124" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb5-125"><a href="#cb5-125" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> z <span class="op">=</span> one<span class="op">.</span><span class="at">w</span> <span class="op">*</span> one<span class="op">.</span><span class="at">h</span> <span class="op">+</span> one<span class="op">.</span><span class="at">u</span> <span class="op">*</span> one<span class="op">.</span><span class="at">x</span><span class="op">;</span></span>
+<span id="cb5-126"><a href="#cb5-126" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> hNew <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">tanh</span>(z)<span class="op">;</span></span>
+<span id="cb5-127"><a href="#cb5-127" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> curve <span class="op">=</span> d3<span class="op">.</span><span class="fu">range</span>(<span class="op">-</span><span class="dv">4</span><span class="op">,</span> <span class="fl">4.001</span><span class="op">,</span> <span class="fl">0.05</span>)<span class="op">.</span><span class="fu">map</span>(v <span class="kw">=&gt;</span> ({<span class="dt">z</span><span class="op">:</span> v<span class="op">,</span> <span class="dt">h</span><span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">tanh</span>(v)}))<span class="op">;</span></span>
+<span id="cb5-128"><a href="#cb5-128" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="fu">sketchify</span>(Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb5-129"><a href="#cb5-129" aria-hidden="true" tabindex="-1"></a>    <span class="dt">width</span><span class="op">:</span> <span class="dv">700</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">320</span><span class="op">,</span> <span class="dt">marginTop</span><span class="op">:</span> <span class="dv">35</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">55</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">20</span><span class="op">,</span> <span class="dt">marginBottom</span><span class="op">:</span> <span class="dv">45</span><span class="op">,</span></span>
+<span id="cb5-130"><a href="#cb5-130" aria-hidden="true" tabindex="-1"></a>    <span class="dt">style</span><span class="op">:</span> {<span class="dt">fontFamily</span><span class="op">:</span> font<span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="st">"14px"</span><span class="op">,</span> <span class="dt">background</span><span class="op">:</span> <span class="st">"white"</span>}<span class="op">,</span></span>
+<span id="cb5-131"><a href="#cb5-131" aria-hidden="true" tabindex="-1"></a>    <span class="dt">x</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="op">-</span><span class="dv">4</span><span class="op">,</span> <span class="dv">4</span>]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"before the squash: w × old memory + u × input"</span><span class="op">,</span> <span class="dt">labelAnchor</span><span class="op">:</span> <span class="st">"center"</span><span class="op">,</span> <span class="dt">labelArrow</span><span class="op">:</span> <span class="st">"none"</span>}<span class="op">,</span></span>
+<span id="cb5-132"><a href="#cb5-132" aria-hidden="true" tabindex="-1"></a>    <span class="dt">y</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="op">-</span><span class="fl">1.2</span><span class="op">,</span> <span class="fl">1.2</span>]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"new memory"</span><span class="op">,</span> <span class="dt">labelArrow</span><span class="op">:</span> <span class="st">"none"</span><span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="op">-</span><span class="fl">0.5</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="fl">0.5</span><span class="op">,</span> <span class="dv">1</span>]}<span class="op">,</span></span>
+<span id="cb5-133"><a href="#cb5-133" aria-hidden="true" tabindex="-1"></a>    <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb5-134"><a href="#cb5-134" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="op">-</span><span class="fl">1.2</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">ink</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb5-135"><a href="#cb5-135" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleX</span>([<span class="op">-</span><span class="dv">4</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">ink</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb5-136"><a href="#cb5-136" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">1</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#ced4da"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"4,4"</span>})<span class="op">,</span></span>
+<span id="cb5-137"><a href="#cb5-137" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">line</span>([{<span class="dt">z</span><span class="op">:</span> <span class="op">-</span><span class="fl">1.2</span><span class="op">,</span> <span class="dt">h</span><span class="op">:</span> <span class="op">-</span><span class="fl">1.2</span>}<span class="op">,</span> {<span class="dt">z</span><span class="op">:</span> <span class="fl">1.2</span><span class="op">,</span> <span class="dt">h</span><span class="op">:</span> <span class="fl">1.2</span>}]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> <span class="st">"#adb5bd"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"6,4"</span>})<span class="op">,</span></span>
+<span id="cb5-138"><a href="#cb5-138" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">text</span>([{<span class="dt">z</span><span class="op">:</span> <span class="fl">1.05</span><span class="op">,</span> <span class="dt">h</span><span class="op">:</span> <span class="fl">1.1</span>}]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="st">"no squash"</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"end"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#868e96"</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">13</span>})<span class="op">,</span></span>
+<span id="cb5-139"><a href="#cb5-139" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">line</span>(curve<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">blue</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.5</span>})<span class="op">,</span></span>
+<span id="cb5-140"><a href="#cb5-140" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">text</span>([{<span class="dt">z</span><span class="op">:</span> <span class="fl">3.9</span><span class="op">,</span> <span class="dt">h</span><span class="op">:</span> <span class="fl">0.85</span>}]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="st">"squash (tanh)"</span><span class="op">,</span> <span class="dt">textAnchor</span><span class="op">:</span> <span class="st">"end"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> pens<span class="op">.</span><span class="at">blue</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">13</span>})<span class="op">,</span></span>
+<span id="cb5-141"><a href="#cb5-141" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleX</span>([z]<span class="op">,</span> {<span class="dt">y1</span><span class="op">:</span> <span class="op">-</span><span class="fl">1.2</span><span class="op">,</span> <span class="dt">y2</span><span class="op">:</span> hNew<span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">red</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"5,4"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span>})<span class="op">,</span></span>
+<span id="cb5-142"><a href="#cb5-142" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleY</span>([hNew]<span class="op">,</span> {<span class="dt">x1</span><span class="op">:</span> <span class="op">-</span><span class="dv">4</span><span class="op">,</span> <span class="dt">x2</span><span class="op">:</span> z<span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">red</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"5,4"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span>})<span class="op">,</span></span>
+<span id="cb5-143"><a href="#cb5-143" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">dot</span>([{z<span class="op">,</span> <span class="dt">h</span><span class="op">:</span> hNew}]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">6</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> pens<span class="op">.</span><span class="at">red</span>})<span class="op">,</span></span>
+<span id="cb5-144"><a href="#cb5-144" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">text</span>([{z<span class="op">,</span> <span class="dt">h</span><span class="op">:</span> hNew}]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"z"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> () <span class="kw">=&gt;</span> hNew<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> hNew <span class="op">&gt;=</span> <span class="dv">0</span> <span class="op">?</span> <span class="op">-</span><span class="dv">16</span> <span class="op">:</span> <span class="dv">16</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> pens<span class="op">.</span><span class="at">red</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">15</span><span class="op">,</span> <span class="dt">fontWeight</span><span class="op">:</span> <span class="st">"bold"</span>})</span>
+<span id="cb5-145"><a href="#cb5-145" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb5-146"><a href="#cb5-146" aria-hidden="true" tabindex="-1"></a>  }))<span class="op">;</span></span>
+<span id="cb5-147"><a href="#cb5-147" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="fig-step" class="cell-output cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-step-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div id="ojs-cell-2" data-nodetype="expression">
+
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-step-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: One step of the cell. The red dot is the new memory: the sum before the squash (across) goes through the squash curve (blue). The grey dashed line is what you’d get with no squash.
+</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="152" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 151;"><span id="cb6-152"><a href="#cb6-152" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb6-153"><a href="#cb6-153" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> z <span class="op">=</span> one<span class="op">.</span><span class="at">w</span> <span class="op">*</span> one<span class="op">.</span><span class="at">h</span> <span class="op">+</span> one<span class="op">.</span><span class="at">u</span> <span class="op">*</span> one<span class="op">.</span><span class="at">x</span><span class="op">;</span></span>
+<span id="cb6-154"><a href="#cb6-154" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> f <span class="op">=</span> v <span class="kw">=&gt;</span> v <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="vs">`(</span><span class="sc">${</span>v<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs">)`</span> <span class="op">:</span> v<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="op">;</span></span>
+<span id="cb6-155"><a href="#cb6-155" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> comment <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(z) <span class="op">&gt;</span> <span class="dv">2</span> <span class="op">?</span> <span class="st">"That's a big total, so the squash flattens it hard: anything past about ±2 comes out close to ±1."</span></span>
+<span id="cb6-156"><a href="#cb6-156" aria-hidden="true" tabindex="-1"></a>                <span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(z) <span class="op">&lt;</span> <span class="fl">0.3</span> <span class="op">?</span> <span class="st">"That's a small total, so it passes through the squash almost unchanged."</span></span>
+<span id="cb6-157"><a href="#cb6-157" aria-hidden="true" tabindex="-1"></a>                <span class="op">:</span> <span class="st">""</span><span class="op">;</span></span>
+<span id="cb6-158"><a href="#cb6-158" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="fu">md</span><span class="vs">`**</span><span class="sc">${</span><span class="fu">f</span>(one<span class="op">.</span><span class="at">w</span>)<span class="sc">}</span><span class="vs"> × </span><span class="sc">${</span><span class="fu">f</span>(one<span class="op">.</span><span class="at">h</span>)<span class="sc">}</span><span class="vs"> + </span><span class="sc">${</span><span class="fu">f</span>(one<span class="op">.</span><span class="at">u</span>)<span class="sc">}</span><span class="vs"> × </span><span class="sc">${</span><span class="fu">f</span>(one<span class="op">.</span><span class="at">x</span>)<span class="sc">}</span><span class="vs"> = </span><span class="sc">${</span>z<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs">**, squashed: **</span><span class="sc">${</span><span class="bu">Math</span><span class="op">.</span><span class="fu">tanh</span>(z)<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="sc">}</span><span class="vs">**. </span><span class="sc">${</span>comment<span class="sc">}</span><span class="vs">`</span><span class="op">;</span></span>
+<span id="cb6-159"><a href="#cb6-159" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</section>
+<section id="work-one-example-by-hand" class="level2">
+<h2 class="anchored" data-anchor-id="work-one-example-by-hand">Work one example by hand</h2>
+<p>The friend’s week is <code>+1, 0, 0, −1, 0</code>. Take <span class="math inline">w = 0.5</span>, <span class="math inline">u = 1</span>, <span class="math inline">b = 0</span>, and start with an empty memory, <span class="math inline">h_0 = 0</span>.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>step</th>
+<th>input <span class="math inline">x_t</span></th>
+<th><span class="math inline">0.5 \cdot h_{t-1} + x_t</span></th>
+<th>memory <span class="math inline">h_t</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>+1</td>
+<td>0 + 1 = 1.00</td>
+<td><span class="math inline">\tanh(1.00) =</span> <strong>0.76</strong></td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>0</td>
+<td>0.5 × 0.76 + 0 = 0.38</td>
+<td><span class="math inline">\tanh(0.38) =</span> <strong>0.36</strong></td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>0</td>
+<td>0.5 × 0.36 + 0 = 0.18</td>
+<td><span class="math inline">\tanh(0.18) =</span> <strong>0.18</strong></td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>−1</td>
+<td>0.5 × 0.18 − 1 = −0.91</td>
+<td><span class="math inline">\tanh(-0.91) =</span> <strong>−0.72</strong></td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>0</td>
+<td>0.5 × (−0.72) + 0 = −0.36</td>
+<td><span class="math inline">\tanh(-0.36) =</span> <strong>−0.35</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The great Monday fades by about half each quiet day. Then Thursday’s bad day outweighs what’s left of it, and the week ends on a slightly sour note.</p>
+<p>Drawn out step by step, this is called <strong>unrolling</strong> the cell:</p>
+<div id="cell-fig-unrolled" class="cell" data-execution_count="3">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> sketch():</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="fl">3.2</span>))</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    ax.set_xlim(<span class="op">-</span><span class="fl">2.4</span>, <span class="fl">14.2</span>)<span class="op">;</span> ax.set_ylim(<span class="op">-</span><span class="fl">2.1</span>, <span class="fl">1.6</span>)<span class="op">;</span> ax.set_aspect(<span class="st">"equal"</span>)<span class="op">;</span> ax.axis(<span class="st">"off"</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    arrow <span class="op">=</span> <span class="bu">dict</span>(arrowstyle<span class="op">=</span><span class="st">"-|&gt;"</span>, lw<span class="op">=</span><span class="dv">2</span>, mutation_scale<span class="op">=</span><span class="dv">16</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    gap <span class="op">=</span> <span class="fl">2.7</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    passed <span class="op">=</span> np.r_[<span class="dv">0</span>, memory]</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, x <span class="kw">in</span> <span class="bu">enumerate</span>(week):</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>        cx <span class="op">=</span> i <span class="op">*</span> gap</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        ax.add_patch(FancyBboxPatch((cx <span class="op">-</span> <span class="fl">0.6</span>, <span class="op">-</span><span class="fl">0.45</span>), <span class="fl">1.2</span>, <span class="fl">0.9</span>, boxstyle<span class="op">=</span><span class="st">"round,pad=0.06"</span>,</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>                                    fc<span class="op">=</span><span class="st">"#fff3bf"</span>, ec<span class="op">=</span><span class="st">"#1e1e1e"</span>, lw<span class="op">=</span><span class="dv">2</span>))</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>        ax.text(cx, <span class="dv">0</span>, <span class="st">"cell"</span>, ha<span class="op">=</span><span class="st">"center"</span>, va<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">14</span>)</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>        ax.text(cx, <span class="fl">0.75</span>, <span class="ss">f"step </span><span class="sc">{</span>i <span class="op">+</span> <span class="dv">1</span><span class="sc">}</span><span class="ss">"</span>, ha<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">12</span>, color<span class="op">=</span><span class="st">"#495057"</span>)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>        ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(cx, <span class="op">-</span><span class="fl">0.55</span>), xytext<span class="op">=</span>(cx, <span class="op">-</span><span class="fl">1.4</span>), arrowprops<span class="op">=</span>{<span class="op">**</span>arrow, <span class="st">"color"</span>: <span class="st">"#2f9e44"</span>})</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>        ax.text(cx, <span class="op">-</span><span class="fl">1.8</span>, <span class="ss">f"</span><span class="sc">{</span>x<span class="sc">:+d}</span><span class="ss">"</span> <span class="cf">if</span> x <span class="cf">else</span> <span class="st">"0"</span>, ha<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">14</span>, color<span class="op">=</span><span class="st">"#2f9e44"</span>)</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>        start <span class="op">=</span> cx <span class="op">-</span> gap <span class="op">+</span> <span class="fl">0.7</span> <span class="cf">if</span> i <span class="cf">else</span> <span class="op">-</span><span class="fl">2.3</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>        ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(cx <span class="op">-</span> <span class="fl">0.7</span>, <span class="dv">0</span>), xytext<span class="op">=</span>(start, <span class="dv">0</span>), arrowprops<span class="op">=</span>{<span class="op">**</span>arrow, <span class="st">"color"</span>: <span class="st">"#1971c2"</span>})</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>        ax.text((start <span class="op">+</span> cx <span class="op">-</span> <span class="fl">0.7</span>) <span class="op">/</span> <span class="dv">2</span>, <span class="fl">0.15</span>, <span class="ss">f"</span><span class="sc">{</span>passed[i]<span class="sc">:.2f}</span><span class="ss">"</span> <span class="cf">if</span> i <span class="cf">else</span> <span class="st">"0"</span>,</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>                ha<span class="op">=</span><span class="st">"center"</span>, va<span class="op">=</span><span class="st">"bottom"</span>, fontsize<span class="op">=</span><span class="dv">13</span>, color<span class="op">=</span><span class="st">"#1971c2"</span>)</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    end <span class="op">=</span> (<span class="bu">len</span>(week) <span class="op">-</span> <span class="dv">1</span>) <span class="op">*</span> gap</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>    ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(end <span class="op">+</span> <span class="fl">2.0</span>, <span class="dv">0</span>), xytext<span class="op">=</span>(end <span class="op">+</span> <span class="fl">0.7</span>, <span class="dv">0</span>), arrowprops<span class="op">=</span>{<span class="op">**</span>arrow, <span class="st">"color"</span>: <span class="st">"#1971c2"</span>})</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>    ax.text(end <span class="op">+</span> <span class="fl">1.35</span>, <span class="fl">0.15</span>, <span class="ss">f"</span><span class="sc">{</span>memory[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:.2f}</span><span class="ss">"</span>, ha<span class="op">=</span><span class="st">"center"</span>, va<span class="op">=</span><span class="st">"bottom"</span>, fontsize<span class="op">=</span><span class="dv">13</span>, color<span class="op">=</span><span class="st">"#1971c2"</span>)</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-unrolled" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-unrolled-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-unrolled-output-1.png" width="838" height="202" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-unrolled-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: The same cell unrolled over the five days. It’s one cell with one pair of dials (w = 0.5, u = 1), run five times, not five different cells. The numbers on the arrows are the memory passed along.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="see-it" class="level2">
+<h2 class="anchored" data-anchor-id="see-it">See it</h2>
+<p>Now the whole cell, over ten steps. <strong>Click a column of the inputs</strong> to change it (0 → +1 → −1 → 0), move the dials, and switch the squash off and on.</p>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb8" data-startfrom="214" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 213;"><span id="cb8-214"><a href="#cb8-214" aria-hidden="true" tabindex="-1"></a>viewof play <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">form</span>({</span>
+<span id="cb8-215"><a href="#cb8-215" aria-hidden="true" tabindex="-1"></a>  <span class="dt">w</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="fl">1.5</span><span class="op">,</span> <span class="fl">1.5</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="fl">0.5</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.05</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"memory dial w"</span>})<span class="op">,</span></span>
+<span id="cb8-216"><a href="#cb8-216" aria-hidden="true" tabindex="-1"></a>  <span class="dt">u</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">2</span><span class="op">,</span> <span class="dv">2</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.05</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"input dial u"</span>})<span class="op">,</span></span>
+<span id="cb8-217"><a href="#cb8-217" aria-hidden="true" tabindex="-1"></a>  <span class="dt">squash</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">radio</span>([<span class="st">"on"</span><span class="op">,</span> <span class="st">"off"</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="st">"on"</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"squash"</span>})</span>
+<span id="cb8-218"><a href="#cb8-218" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb9" data-startfrom="223" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 222;"><span id="cb9-223"><a href="#cb9-223" aria-hidden="true" tabindex="-1"></a>viewof xs <span class="op">=</span> {</span>
+<span id="cb9-224"><a href="#cb9-224" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> state <span class="op">=</span> [<span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">0</span>]<span class="op">;</span></span>
+<span id="cb9-225"><a href="#cb9-225" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> wrap <span class="op">=</span> <span class="fu">html</span><span class="vs">`&lt;div style="cursor: pointer" title="click a column to change it"&gt;&lt;/div&gt;`</span><span class="op">;</span></span>
+<span id="cb9-226"><a href="#cb9-226" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> draw <span class="op">=</span> () <span class="kw">=&gt;</span> wrap<span class="op">.</span><span class="fu">replaceChildren</span>(<span class="fu">sketchify</span>(<span class="fu">inputChart</span>(state)))<span class="op">;</span></span>
+<span id="cb9-227"><a href="#cb9-227" aria-hidden="true" tabindex="-1"></a>  wrap<span class="op">.</span><span class="fu">addEventListener</span>(<span class="st">"click"</span><span class="op">,</span> e <span class="kw">=&gt;</span> {</span>
+<span id="cb9-228"><a href="#cb9-228" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> r <span class="op">=</span> wrap<span class="op">.</span><span class="fu">querySelector</span>(<span class="st">"svg"</span>)<span class="op">.</span><span class="fu">getBoundingClientRect</span>()<span class="op">;</span></span>
+<span id="cb9-229"><a href="#cb9-229" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> px <span class="op">=</span> (e<span class="op">.</span><span class="at">clientX</span> <span class="op">-</span> r<span class="op">.</span><span class="at">left</span>) <span class="op">*</span> strip<span class="op">.</span><span class="at">width</span> <span class="op">/</span> r<span class="op">.</span><span class="at">width</span><span class="op">;</span></span>
+<span id="cb9-230"><a href="#cb9-230" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> t <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">floor</span>((px <span class="op">-</span> strip<span class="op">.</span><span class="at">left</span>) <span class="op">/</span> (strip<span class="op">.</span><span class="at">width</span> <span class="op">-</span> strip<span class="op">.</span><span class="at">left</span> <span class="op">-</span> strip<span class="op">.</span><span class="at">right</span>) <span class="op">*</span> <span class="dv">10</span>)<span class="op">;</span></span>
+<span id="cb9-231"><a href="#cb9-231" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (t <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">||</span> t <span class="op">&gt;</span> <span class="dv">9</span>) <span class="cf">return</span><span class="op">;</span></span>
+<span id="cb9-232"><a href="#cb9-232" aria-hidden="true" tabindex="-1"></a>    state[t] <span class="op">=</span> state[t] <span class="op">===</span> <span class="dv">0</span> <span class="op">?</span> <span class="dv">1</span> <span class="op">:</span> state[t] <span class="op">===</span> <span class="dv">1</span> <span class="op">?</span> <span class="op">-</span><span class="dv">1</span> <span class="op">:</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb9-233"><a href="#cb9-233" aria-hidden="true" tabindex="-1"></a>    <span class="fu">draw</span>()<span class="op">;</span></span>
+<span id="cb9-234"><a href="#cb9-234" aria-hidden="true" tabindex="-1"></a>    wrap<span class="op">.</span><span class="at">value</span> <span class="op">=</span> state<span class="op">.</span><span class="fu">slice</span>()<span class="op">;</span></span>
+<span id="cb9-235"><a href="#cb9-235" aria-hidden="true" tabindex="-1"></a>    wrap<span class="op">.</span><span class="fu">dispatchEvent</span>(<span class="kw">new</span> <span class="bu">Event</span>(<span class="st">"input"</span><span class="op">,</span> {<span class="dt">bubbles</span><span class="op">:</span> <span class="kw">true</span>}))<span class="op">;</span></span>
+<span id="cb9-236"><a href="#cb9-236" aria-hidden="true" tabindex="-1"></a>  })<span class="op">;</span></span>
+<span id="cb9-237"><a href="#cb9-237" aria-hidden="true" tabindex="-1"></a>  <span class="fu">draw</span>()<span class="op">;</span></span>
+<span id="cb9-238"><a href="#cb9-238" aria-hidden="true" tabindex="-1"></a>  wrap<span class="op">.</span><span class="at">value</span> <span class="op">=</span> state<span class="op">.</span><span class="fu">slice</span>()<span class="op">;</span></span>
+<span id="cb9-239"><a href="#cb9-239" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> wrap<span class="op">;</span></span>
+<span id="cb9-240"><a href="#cb9-240" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb10" data-startfrom="247" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 246;"><span id="cb10-247"><a href="#cb10-247" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb10-248"><a href="#cb10-248" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> h <span class="op">=</span> <span class="fu">runCell</span>(xs<span class="op">,</span> play<span class="op">.</span><span class="at">w</span><span class="op">,</span> play<span class="op">.</span><span class="at">u</span><span class="op">,</span> play<span class="op">.</span><span class="at">squash</span> <span class="op">===</span> <span class="st">"on"</span>)<span class="op">;</span></span>
+<span id="cb10-249"><a href="#cb10-249" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> data <span class="op">=</span> h<span class="op">.</span><span class="fu">map</span>((v<span class="op">,</span> i) <span class="kw">=&gt;</span> ({<span class="dt">t</span><span class="op">:</span> i <span class="op">+</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">h</span><span class="op">:</span> v}))<span class="op">;</span></span>
+<span id="cb10-250"><a href="#cb10-250" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> on <span class="op">=</span> play<span class="op">.</span><span class="at">squash</span> <span class="op">===</span> <span class="st">"on"</span><span class="op">;</span></span>
+<span id="cb10-251"><a href="#cb10-251" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> lo <span class="op">=</span> on <span class="op">?</span> <span class="op">-</span><span class="fl">1.25</span> <span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">min</span>(<span class="op">-</span><span class="fl">1.25</span><span class="op">,</span> d3<span class="op">.</span><span class="fu">min</span>(h) <span class="op">*</span> <span class="fl">1.15</span> <span class="op">-</span> <span class="fl">0.1</span>)<span class="op">;</span></span>
+<span id="cb10-252"><a href="#cb10-252" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> hi <span class="op">=</span> on <span class="op">?</span> <span class="fl">1.25</span> <span class="op">:</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(<span class="fl">1.25</span><span class="op">,</span> d3<span class="op">.</span><span class="fu">max</span>(h) <span class="op">*</span> <span class="fl">1.15</span> <span class="op">+</span> <span class="fl">0.1</span>)<span class="op">;</span></span>
+<span id="cb10-253"><a href="#cb10-253" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> label <span class="op">=</span> v <span class="kw">=&gt;</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(v) <span class="op">&gt;=</span> <span class="dv">10</span> <span class="op">?</span> v<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">0</span>) <span class="op">:</span> v<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="op">;</span></span>
+<span id="cb10-254"><a href="#cb10-254" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="fu">sketchify</span>(Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb10-255"><a href="#cb10-255" aria-hidden="true" tabindex="-1"></a>    <span class="dt">width</span><span class="op">:</span> strip<span class="op">.</span><span class="at">width</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">300</span><span class="op">,</span> <span class="dt">marginTop</span><span class="op">:</span> <span class="dv">35</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> strip<span class="op">.</span><span class="at">left</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> strip<span class="op">.</span><span class="at">right</span><span class="op">,</span> <span class="dt">marginBottom</span><span class="op">:</span> <span class="dv">45</span><span class="op">,</span></span>
+<span id="cb10-256"><a href="#cb10-256" aria-hidden="true" tabindex="-1"></a>    <span class="dt">style</span><span class="op">:</span> {<span class="dt">fontFamily</span><span class="op">:</span> font<span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="st">"14px"</span><span class="op">,</span> <span class="dt">background</span><span class="op">:</span> <span class="st">"white"</span>}<span class="op">,</span></span>
+<span id="cb10-257"><a href="#cb10-257" aria-hidden="true" tabindex="-1"></a>    <span class="dt">x</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="fl">0.5</span><span class="op">,</span> <span class="fl">10.5</span>]<span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> d3<span class="op">.</span><span class="fu">range</span>(<span class="dv">1</span><span class="op">,</span> <span class="dv">11</span>)<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"step"</span><span class="op">,</span> <span class="dt">labelAnchor</span><span class="op">:</span> <span class="st">"center"</span><span class="op">,</span> <span class="dt">labelArrow</span><span class="op">:</span> <span class="st">"none"</span>}<span class="op">,</span></span>
+<span id="cb10-258"><a href="#cb10-258" aria-hidden="true" tabindex="-1"></a>    <span class="dt">y</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [lo<span class="op">,</span> hi]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"memory"</span><span class="op">,</span> <span class="dt">labelArrow</span><span class="op">:</span> <span class="st">"none"</span>}<span class="op">,</span></span>
+<span id="cb10-259"><a href="#cb10-259" aria-hidden="true" tabindex="-1"></a>    <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb10-260"><a href="#cb10-260" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleY</span>([lo]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">ink</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb10-261"><a href="#cb10-261" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleX</span>([<span class="fl">0.5</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">ink</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb10-262"><a href="#cb10-262" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="dv">0</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#ced4da"</span>})<span class="op">,</span></span>
+<span id="cb10-263"><a href="#cb10-263" aria-hidden="true" tabindex="-1"></a>      <span class="op">!</span>on <span class="op">?</span> Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">1</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#adb5bd"</span><span class="op">,</span> <span class="dt">strokeDasharray</span><span class="op">:</span> <span class="st">"5,4"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span>}) <span class="op">:</span> <span class="kw">null</span><span class="op">,</span></span>
+<span id="cb10-264"><a href="#cb10-264" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">line</span>(data<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">blue</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.5</span>})<span class="op">,</span></span>
+<span id="cb10-265"><a href="#cb10-265" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">dot</span>(data<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="fl">4.5</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> pens<span class="op">.</span><span class="at">blue</span>})<span class="op">,</span></span>
+<span id="cb10-266"><a href="#cb10-266" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">text</span>(data<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="fu">label</span>(d<span class="op">.</span><span class="at">h</span>)<span class="op">,</span> <span class="dt">lineAnchor</span><span class="op">:</span> <span class="st">"bottom"</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="op">-</span><span class="dv">10</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> pens<span class="op">.</span><span class="at">blue</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">13</span><span class="op">,</span></span>
+<span id="cb10-267"><a href="#cb10-267" aria-hidden="true" tabindex="-1"></a>                       <span class="dt">filter</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">h</span> <span class="op">&gt;=</span> <span class="dv">0</span>})<span class="op">,</span></span>
+<span id="cb10-268"><a href="#cb10-268" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">text</span>(data<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"h"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="fu">label</span>(d<span class="op">.</span><span class="at">h</span>)<span class="op">,</span> <span class="dt">lineAnchor</span><span class="op">:</span> <span class="st">"top"</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="dv">10</span><span class="op">,</span></span>
+<span id="cb10-269"><a href="#cb10-269" aria-hidden="true" tabindex="-1"></a>                       <span class="dt">fill</span><span class="op">:</span> pens<span class="op">.</span><span class="at">blue</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">13</span><span class="op">,</span> <span class="dt">filter</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">h</span> <span class="op">&lt;</span> <span class="dv">0</span>})</span>
+<span id="cb10-270"><a href="#cb10-270" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb10-271"><a href="#cb10-271" aria-hidden="true" tabindex="-1"></a>  }))<span class="op">;</span></span>
+<span id="cb10-272"><a href="#cb10-272" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="fig-play" class="cell-output cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-play-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div id="ojs-cell-6" data-nodetype="expression">
+
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-play-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: The cell run over ten steps. Top: the inputs (click to change). Bottom: the memory after each step. With the squash off, the dashed lines show the ±1 limits the squash would have kept it inside.
+</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb11" data-startfrom="277" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 276;"><span id="cb11-277"><a href="#cb11-277" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`</span><span class="sc">${</span><span class="fu">playNote</span>(xs<span class="op">,</span> play<span class="op">.</span><span class="at">w</span><span class="op">,</span> play<span class="op">.</span><span class="at">u</span><span class="op">,</span> play<span class="op">.</span><span class="at">squash</span> <span class="op">===</span> <span class="st">"on"</span>)<span class="sc">}</span><span class="vs">`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-7" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>Things to try:</p>
+<ul>
+<li><strong>Slide <span class="math inline">w</span> towards 1.</strong> The great Monday is remembered for longer.</li>
+<li><strong>Set <span class="math inline">w</span> to 0.</strong> No memory at all: each step only sees its own input.</li>
+<li><strong>Make <span class="math inline">w</span> negative.</strong> The memory flips sign every step.</li>
+<li><strong>Set <span class="math inline">w</span> to 1.5 and turn the squash off,</strong> then back on. Without the squash the memory runs away. With it, the cell gets stuck and can’t forget.</li>
+</ul>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb12" data-startfrom="292" data-source-offset="-44"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 291;"><span id="cb12-292"><a href="#cb12-292" aria-hidden="true" tabindex="-1"></a>font <span class="op">=</span> <span class="st">"'Humor Sans', 'Comic Neue', 'Comic Sans MS', cursive"</span></span>
+<span id="cb12-293"><a href="#cb12-293" aria-hidden="true" tabindex="-1"></a>pens <span class="op">=</span> ({<span class="dt">ink</span><span class="op">:</span> <span class="st">"#1e1e1e"</span><span class="op">,</span> <span class="dt">red</span><span class="op">:</span> <span class="st">"#e03131"</span><span class="op">,</span> <span class="dt">blue</span><span class="op">:</span> <span class="st">"#1971c2"</span><span class="op">,</span> <span class="dt">green</span><span class="op">:</span> <span class="st">"#2f9e44"</span>})</span>
+<span id="cb12-294"><a href="#cb12-294" aria-hidden="true" tabindex="-1"></a>strip <span class="op">=</span> ({<span class="dt">width</span><span class="op">:</span> <span class="dv">700</span><span class="op">,</span> <span class="dt">left</span><span class="op">:</span> <span class="dv">55</span><span class="op">,</span> <span class="dt">right</span><span class="op">:</span> <span class="dv">20</span>})</span>
+<span id="cb12-295"><a href="#cb12-295" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-296"><a href="#cb12-296" aria-hidden="true" tabindex="-1"></a>runCell <span class="op">=</span> (inputs<span class="op">,</span> w<span class="op">,</span> u<span class="op">,</span> squash) <span class="kw">=&gt;</span> {</span>
+<span id="cb12-297"><a href="#cb12-297" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> h <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb12-298"><a href="#cb12-298" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> inputs<span class="op">.</span><span class="fu">map</span>(x <span class="kw">=&gt;</span> (h <span class="op">=</span> squash <span class="op">?</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">tanh</span>(w <span class="op">*</span> h <span class="op">+</span> u <span class="op">*</span> x) <span class="op">:</span> w <span class="op">*</span> h <span class="op">+</span> u <span class="op">*</span> x))<span class="op">;</span></span>
+<span id="cb12-299"><a href="#cb12-299" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb12-300"><a href="#cb12-300" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-301"><a href="#cb12-301" aria-hidden="true" tabindex="-1"></a>inputChart <span class="op">=</span> (state) <span class="kw">=&gt;</span> {</span>
+<span id="cb12-302"><a href="#cb12-302" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> data <span class="op">=</span> state<span class="op">.</span><span class="fu">map</span>((x<span class="op">,</span> i) <span class="kw">=&gt;</span> ({<span class="dt">t</span><span class="op">:</span> i <span class="op">+</span> <span class="dv">1</span><span class="op">,</span> x}))<span class="op">;</span></span>
+<span id="cb12-303"><a href="#cb12-303" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb12-304"><a href="#cb12-304" aria-hidden="true" tabindex="-1"></a>    <span class="dt">width</span><span class="op">:</span> strip<span class="op">.</span><span class="at">width</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">150</span><span class="op">,</span> <span class="dt">marginTop</span><span class="op">:</span> <span class="dv">25</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> strip<span class="op">.</span><span class="at">left</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> strip<span class="op">.</span><span class="at">right</span><span class="op">,</span> <span class="dt">marginBottom</span><span class="op">:</span> <span class="dv">30</span><span class="op">,</span></span>
+<span id="cb12-305"><a href="#cb12-305" aria-hidden="true" tabindex="-1"></a>    <span class="dt">style</span><span class="op">:</span> {<span class="dt">fontFamily</span><span class="op">:</span> font<span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="st">"14px"</span><span class="op">,</span> <span class="dt">background</span><span class="op">:</span> <span class="st">"white"</span>}<span class="op">,</span></span>
+<span id="cb12-306"><a href="#cb12-306" aria-hidden="true" tabindex="-1"></a>    <span class="dt">x</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="fl">0.5</span><span class="op">,</span> <span class="fl">10.5</span>]<span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> d3<span class="op">.</span><span class="fu">range</span>(<span class="dv">1</span><span class="op">,</span> <span class="dv">11</span>)<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="kw">null</span>}<span class="op">,</span></span>
+<span id="cb12-307"><a href="#cb12-307" aria-hidden="true" tabindex="-1"></a>    <span class="dt">y</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="op">-</span><span class="fl">1.4</span><span class="op">,</span> <span class="fl">1.4</span>]<span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">1</span>]<span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"input"</span><span class="op">,</span> <span class="dt">labelArrow</span><span class="op">:</span> <span class="st">"none"</span>}<span class="op">,</span></span>
+<span id="cb12-308"><a href="#cb12-308" aria-hidden="true" tabindex="-1"></a>    <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb12-309"><a href="#cb12-309" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleX</span>([<span class="fl">0.5</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">ink</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb12-310"><a href="#cb12-310" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="dv">0</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#ced4da"</span>})<span class="op">,</span></span>
+<span id="cb12-311"><a href="#cb12-311" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleX</span>(d3<span class="op">.</span><span class="fu">range</span>(<span class="dv">1</span><span class="op">,</span> <span class="dv">10</span>)<span class="op">.</span><span class="fu">map</span>(t <span class="kw">=&gt;</span> t <span class="op">+</span> <span class="fl">0.5</span>)<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> <span class="st">"#f1f3f5"</span>})<span class="op">,</span></span>
+<span id="cb12-312"><a href="#cb12-312" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleX</span>(data<span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">x</span> <span class="op">!==</span> <span class="dv">0</span>)<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y1</span><span class="op">:</span> <span class="dv">0</span><span class="op">,</span> <span class="dt">y2</span><span class="op">:</span> <span class="st">"x"</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">22</span><span class="op">,</span></span>
+<span id="cb12-313"><a href="#cb12-313" aria-hidden="true" tabindex="-1"></a>                 <span class="dt">stroke</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">x</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> pens<span class="op">.</span><span class="at">green</span> <span class="op">:</span> pens<span class="op">.</span><span class="at">red</span>})<span class="op">,</span></span>
+<span id="cb12-314"><a href="#cb12-314" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">text</span>(data<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"t"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">x</span> <span class="op">===</span> <span class="dv">0</span> <span class="op">?</span> <span class="fl">0.3</span> <span class="op">:</span> d<span class="op">.</span><span class="at">x</span> <span class="op">*</span> <span class="fl">1.25</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> d<span class="op">.</span><span class="at">x</span> <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="st">"+1"</span> <span class="op">:</span> d<span class="op">.</span><span class="at">x</span> <span class="op">&lt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="st">"−1"</span> <span class="op">:</span> <span class="st">"0"</span><span class="op">,</span></span>
+<span id="cb12-315"><a href="#cb12-315" aria-hidden="true" tabindex="-1"></a>                       <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">13</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> pens<span class="op">.</span><span class="at">ink</span>})</span>
+<span id="cb12-316"><a href="#cb12-316" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb12-317"><a href="#cb12-317" aria-hidden="true" tabindex="-1"></a>  })<span class="op">;</span></span>
+<span id="cb12-318"><a href="#cb12-318" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb12-319"><a href="#cb12-319" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-320"><a href="#cb12-320" aria-hidden="true" tabindex="-1"></a><span class="co">// The one-line note under the playground: what the dials are doing right now.</span></span>
+<span id="cb12-321"><a href="#cb12-321" aria-hidden="true" tabindex="-1"></a>playNote <span class="op">=</span> (inputs<span class="op">,</span> w<span class="op">,</span> u<span class="op">,</span> squash) <span class="kw">=&gt;</span> {</span>
+<span id="cb12-322"><a href="#cb12-322" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> f <span class="op">=</span> v <span class="kw">=&gt;</span> v<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="op">;</span></span>
+<span id="cb12-323"><a href="#cb12-323" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (u <span class="op">===</span> <span class="dv">0</span>) <span class="cf">return</span> <span class="vs">`With **u = 0** the cell ignores its inputs, so the memory stays at 0.`</span><span class="op">;</span></span>
+<span id="cb12-324"><a href="#cb12-324" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (w <span class="op">===</span> <span class="dv">0</span>) <span class="cf">return</span> <span class="vs">`With **w = 0** there's no memory at all: each step's memory is just that step's input, squashed.`</span><span class="op">;</span></span>
+<span id="cb12-325"><a href="#cb12-325" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="op">!</span>squash <span class="op">&amp;&amp;</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(w) <span class="op">&gt;</span> <span class="dv">1</span>) {</span>
+<span id="cb12-326"><a href="#cb12-326" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> h <span class="op">=</span> <span class="fu">runCell</span>(inputs<span class="op">,</span> w<span class="op">,</span> u<span class="op">,</span> <span class="kw">false</span>)<span class="op">;</span></span>
+<span id="cb12-327"><a href="#cb12-327" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="vs">`Without the squash, **w = </span><span class="sc">${</span><span class="fu">f</span>(w)<span class="sc">}</span><span class="vs">** multiplies the memory by </span><span class="sc">${</span><span class="fu">f</span>(w)<span class="sc">}</span><span class="vs"> at every step, so it keeps growing: by step 10 it is **</span><span class="sc">${</span>h[<span class="dv">9</span>]<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">1</span>)<span class="sc">}</span><span class="vs">**, and nothing stops it.`</span><span class="op">;</span></span>
+<span id="cb12-328"><a href="#cb12-328" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb12-329"><a href="#cb12-329" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (squash <span class="op">&amp;&amp;</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(w) <span class="op">&gt;</span> <span class="dv">1</span>) {</span>
+<span id="cb12-330"><a href="#cb12-330" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> p <span class="op">=</span> <span class="dv">1</span><span class="op">;</span></span>
+<span id="cb12-331"><a href="#cb12-331" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (<span class="kw">let</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> <span class="dv">500</span><span class="op">;</span> i<span class="op">++</span>) p <span class="op">=</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">tanh</span>(<span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(w) <span class="op">*</span> p)<span class="op">;</span></span>
+<span id="cb12-332"><a href="#cb12-332" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> w <span class="op">&gt;</span> <span class="dv">0</span></span>
+<span id="cb12-333"><a href="#cb12-333" aria-hidden="true" tabindex="-1"></a>      <span class="op">?</span> <span class="vs">`With **w = </span><span class="sc">${</span><span class="fu">f</span>(w)<span class="sc">}</span><span class="vs">**, bigger than 1, the squash stops the blow-up, but the cell gets stuck: once anything happens, the memory settles near **±</span><span class="sc">${</span><span class="fu">f</span>(p)<span class="sc">}</span><span class="vs">** and never fades back to 0. It can't forget.`</span></span>
+<span id="cb12-334"><a href="#cb12-334" aria-hidden="true" tabindex="-1"></a>      <span class="op">:</span> <span class="vs">`With **w = </span><span class="sc">${</span><span class="fu">f</span>(w)<span class="sc">}</span><span class="vs">**, the cell gets stuck flipping between **+</span><span class="sc">${</span><span class="fu">f</span>(p)<span class="sc">}</span><span class="vs">** and **−</span><span class="sc">${</span><span class="fu">f</span>(p)<span class="sc">}</span><span class="vs">** for ever. It can't forget.`</span><span class="op">;</span></span>
+<span id="cb12-335"><a href="#cb12-335" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb12-336"><a href="#cb12-336" aria-hidden="true" tabindex="-1"></a>  <span class="co">// How many quiet steps until a single event fades below a tenth of its size?</span></span>
+<span id="cb12-337"><a href="#cb12-337" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> first <span class="op">=</span> squash <span class="op">?</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">tanh</span>(u) <span class="op">:</span> u<span class="op">;</span></span>
+<span id="cb12-338"><a href="#cb12-338" aria-hidden="true" tabindex="-1"></a>  <span class="kw">let</span> h <span class="op">=</span> first<span class="op">,</span> n <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb12-339"><a href="#cb12-339" aria-hidden="true" tabindex="-1"></a>  <span class="cf">while</span> (<span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(h) <span class="op">&gt;=</span> <span class="fl">0.1</span> <span class="op">*</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(first) <span class="op">&amp;&amp;</span> n <span class="op">&lt;</span> <span class="dv">200</span>) { h <span class="op">=</span> squash <span class="op">?</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">tanh</span>(w <span class="op">*</span> h) <span class="op">:</span> w <span class="op">*</span> h<span class="op">;</span> n<span class="op">++;</span> }</span>
+<span id="cb12-340"><a href="#cb12-340" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> fade <span class="op">=</span> n <span class="op">&gt;=</span> <span class="dv">200</span> <span class="op">?</span> <span class="st">"more than 200 quiet steps"</span> <span class="op">:</span> <span class="vs">`</span><span class="sc">${</span>n<span class="sc">}</span><span class="vs"> quiet step</span><span class="sc">${</span>n <span class="op">===</span> <span class="dv">1</span> <span class="op">?</span> <span class="st">""</span> <span class="op">:</span> <span class="st">"s"</span><span class="sc">}</span><span class="vs">`</span><span class="op">;</span></span>
+<span id="cb12-341"><a href="#cb12-341" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (w <span class="op">&lt;</span> <span class="dv">0</span>) <span class="cf">return</span> <span class="vs">`**w = </span><span class="sc">${</span><span class="fu">f</span>(w)<span class="sc">}</span><span class="vs">** is negative, so the memory flips sign at every quiet step: a great day is remembered as bad the next day, then good again. It fades below a tenth of its size after </span><span class="sc">${</span>fade<span class="sc">}</span><span class="vs">.`</span><span class="op">;</span></span>
+<span id="cb12-342"><a href="#cb12-342" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="op">!</span>squash <span class="op">&amp;&amp;</span> w <span class="op">===</span> <span class="dv">1</span>) <span class="cf">return</span> <span class="vs">`With **w = 1** and no squash, nothing is ever forgotten: every input stays in the memory at full size.`</span><span class="op">;</span></span>
+<span id="cb12-343"><a href="#cb12-343" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="vs">`Each quiet step keeps **</span><span class="sc">${</span><span class="fu">f</span>(w)<span class="sc">}</span><span class="vs">** of the memory</span><span class="sc">${</span>squash <span class="op">?</span> <span class="st">" (a little less, after the squash)"</span> <span class="op">:</span> <span class="st">""</span><span class="sc">}</span><span class="vs">, so a single event fades below a tenth of its size after **</span><span class="sc">${</span>fade<span class="sc">}</span><span class="vs">**.`</span><span class="op">;</span></span>
+<span id="cb12-344"><a href="#cb12-344" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb12-345"><a href="#cb12-345" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-346"><a href="#cb12-346" aria-hidden="true" tabindex="-1"></a><span class="co">// Give an Observable Plot chart the same hand-drawn wobble as the matplotlib figures.</span></span>
+<span id="cb12-347"><a href="#cb12-347" aria-hidden="true" tabindex="-1"></a>sketchify <span class="op">=</span> (svg) <span class="kw">=&gt;</span> {</span>
+<span id="cb12-348"><a href="#cb12-348" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> id <span class="op">=</span> <span class="st">"wobble-"</span> <span class="op">+</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">random</span>()<span class="op">.</span><span class="fu">toString</span>(<span class="dv">36</span>)<span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)<span class="op">;</span></span>
+<span id="cb12-349"><a href="#cb12-349" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> ns <span class="op">=</span> <span class="st">"http://www.w3.org/2000/svg"</span><span class="op">;</span></span>
+<span id="cb12-350"><a href="#cb12-350" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> defs <span class="op">=</span> <span class="bu">document</span><span class="op">.</span><span class="fu">createElementNS</span>(ns<span class="op">,</span> <span class="st">"defs"</span>)<span class="op">;</span></span>
+<span id="cb12-351"><a href="#cb12-351" aria-hidden="true" tabindex="-1"></a>  defs<span class="op">.</span><span class="at">innerHTML</span> <span class="op">=</span> <span class="vs">`&lt;filter id="</span><span class="sc">${</span>id<span class="sc">}</span><span class="vs">" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"&gt;</span></span>
+<span id="cb12-352"><a href="#cb12-352" aria-hidden="true" tabindex="-1"></a><span class="vs">      &lt;feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4" result="noise"/&gt;</span></span>
+<span id="cb12-353"><a href="#cb12-353" aria-hidden="true" tabindex="-1"></a><span class="vs">      &lt;feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G"/&gt;</span></span>
+<span id="cb12-354"><a href="#cb12-354" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;/filter&gt;`</span><span class="op">;</span></span>
+<span id="cb12-355"><a href="#cb12-355" aria-hidden="true" tabindex="-1"></a>  svg<span class="op">.</span><span class="fu">prepend</span>(defs)<span class="op">;</span></span>
+<span id="cb12-356"><a href="#cb12-356" aria-hidden="true" tabindex="-1"></a>  svg<span class="op">.</span><span class="fu">querySelectorAll</span>(<span class="st">"path, line, circle"</span>)<span class="op">.</span><span class="fu">forEach</span>(el <span class="kw">=&gt;</span> el<span class="op">.</span><span class="fu">setAttribute</span>(<span class="st">"filter"</span><span class="op">,</span> <span class="vs">`url(#</span><span class="sc">${</span>id<span class="sc">}</span><span class="vs">)`</span>))<span class="op">;</span></span>
+<span id="cb12-357"><a href="#cb12-357" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> svg<span class="op">;</span></span>
+<span id="cb12-358"><a href="#cb12-358" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-8-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-8-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-8-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-8-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-8-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-8-6" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-8-7" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+</div>
+</section>
+<section id="where-this-shows-up-in-ml" class="level2">
+<h2 class="anchored" data-anchor-id="where-this-shows-up-in-ml">Where this shows up in ML</h2>
+<ul>
+<li><strong>The same rule, bigger.</strong> PyTorch’s <code>torch.nn.RNN</code> computes exactly this: tanh of (dials × old memory + dials × input + nudges). The only differences are that it keeps many memory numbers at once, and that training sets the dials.</li>
+<li><strong>Why LSTMs and GRUs exist.</strong> You saw the plain cell forget a great day within a few steps unless <span class="math inline">w</span> is close to 1, and get stuck if <span class="math inline">w</span> goes past 1. That narrow window also makes it hard to <em>train</em> the cell to link things far apart. LSTM and GRU cells add extra dials, called <em>gates</em>, that decide at each step how much to keep and how much to let in.</li>
+<li><strong>Before transformers,</strong> cells like these powered machine translation, speech recognition and phone keyboards’ next-word suggestions.</li>
+</ul>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Many memory numbers at once
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>A real cell keeps a list of memory numbers, say 64 of them. Each new memory number is the squash of <strong>its own</strong> mix of all 64 old ones, plus its own mix of the inputs, plus its own nudge. That’s 64 × 64 = 4,096 memory dials, usually written as a table (a <em>matrix</em>) <span class="math inline">W</span>:</p>
+<p><span class="math display">
+\mathbf{h}_t = \tanh(W \mathbf{h}_{t-1} + U \mathbf{x}_t + \mathbf{b})
+</span></p>
+<p><em>In words: the same rule as above, done for every memory number at once.</em> Bold letters mean lists of numbers instead of single numbers.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Seen this before?
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>In the <a href="../../posts/time-series-autocorrelation/index.html">autocorrelation post</a>, the café’s luck followed the rule “today’s luck = 0.5 × yesterday’s luck + a new shock”. That’s this cell with <span class="math inline">w = 0.5</span>, <span class="math inline">u = 1</span>, the shock as the input, and the squash off. It’s why the café’s luck had an echo that faded within a few days.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="recap" class="level2">
+<h2 class="anchored" data-anchor-id="recap">Recap</h2>
+<ul>
+<li>An RNN reads a sequence one step at a time and carries a memory.</li>
+<li>The cell is one rule: <span class="math inline">h_t = \tanh(w \cdot h_{t-1} + u \cdot x_t + b)</span>. The same dials are used at every step.</li>
+<li>The memory dial <span class="math inline">w</span> sets how fast the cell forgets. The squash keeps the memory between −1 and +1.</li>
+<li>Small <span class="math inline">w</span> forgets fast. <span class="math inline">w</span> above 1 explodes without the squash, and gets stuck with it.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InZpZXdvZiBvbmUgPSBJbnB1dHMuZm9ybSh7XG4gIGg6IElucHV0cy5yYW5nZShbLTEsIDFdLCB7dmFsdWU6IDAuNzYsIHN0ZXA6IDAuMDEsIGxhYmVsOiBcIm9sZCBtZW1vcnlcIn0pLFxuICB4OiBJbnB1dHMucmFuZ2UoWy0xLCAxXSwge3ZhbHVlOiAwLCBzdGVwOiAwLjEsIGxhYmVsOiBcInRvZGF5J3MgaW5wdXRcIn0pLFxuICB3OiBJbnB1dHMucmFuZ2UoWy0yLCAyXSwge3ZhbHVlOiAwLjUsIHN0ZXA6IDAuMDUsIGxhYmVsOiBcIm1lbW9yeSBkaWFsIHdcIn0pLFxuICB1OiBJbnB1dHMucmFuZ2UoWy0yLCAyXSwge3ZhbHVlOiAxLCBzdGVwOiAwLjA1LCBsYWJlbDogXCJpbnB1dCBkaWFsIHVcIn0pXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC0yIiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoie1xuICBjb25zdCB6ID0gb25lLncgKiBvbmUuaCArIG9uZS51ICogb25lLng7XG4gIGNvbnN0IGhOZXcgPSBNYXRoLnRhbmgoeik7XG4gIGNvbnN0IGN1cnZlID0gZDMucmFuZ2UoLTQsIDQuMDAxLCAwLjA1KS5tYXAodiA9PiAoe3o6IHYsIGg6IE1hdGgudGFuaCh2KX0pKTtcbiAgcmV0dXJuIHNrZXRjaGlmeShQbG90LnBsb3Qoe1xuICAgIHdpZHRoOiA3MDAsIGhlaWdodDogMzIwLCBtYXJnaW5Ub3A6IDM1LCBtYXJnaW5MZWZ0OiA1NSwgbWFyZ2luUmlnaHQ6IDIwLCBtYXJnaW5Cb3R0b206IDQ1LFxuICAgIHN0eWxlOiB7Zm9udEZhbWlseTogZm9udCwgZm9udFNpemU6IFwiMTRweFwiLCBiYWNrZ3JvdW5kOiBcIndoaXRlXCJ9LFxuICAgIHg6IHtkb21haW46IFstNCwgNF0sIGxhYmVsOiBcImJlZm9yZSB0aGUgc3F1YXNoOiB3IMOXIG9sZCBtZW1vcnkgKyB1IMOXIGlucHV0XCIsIGxhYmVsQW5jaG9yOiBcImNlbnRlclwiLCBsYWJlbEFycm93OiBcIm5vbmVcIn0sXG4gICAgeToge2RvbWFpbjogWy0xLjIsIDEuMl0sIGxhYmVsOiBcIm5ldyBtZW1vcnlcIiwgbGFiZWxBcnJvdzogXCJub25lXCIsIHRpY2tzOiBbLTEsIC0wLjUsIDAsIDAuNSwgMV19LFxuICAgIG1hcmtzOiBbXG4gICAgICBQbG90LnJ1bGVZKFstMS4yXSwge3N0cm9rZTogcGVucy5pbmssIHN0cm9rZVdpZHRoOiAyfSksXG4gICAgICBQbG90LnJ1bGVYKFstNF0sIHtzdHJva2U6IHBlbnMuaW5rLCBzdHJva2VXaWR0aDogMn0pLFxuICAgICAgUGxvdC5ydWxlWShbLTEsIDFdLCB7c3Ryb2tlOiBcIiNjZWQ0ZGFcIiwgc3Ryb2tlRGFzaGFycmF5OiBcIjQsNFwifSksXG4gICAgICBQbG90LmxpbmUoW3t6OiAtMS4yLCBoOiAtMS4yfSwge3o6IDEuMiwgaDogMS4yfV0sIHt4OiBcInpcIiwgeTogXCJoXCIsIHN0cm9rZTogXCIjYWRiNWJkXCIsIHN0cm9rZVdpZHRoOiAxLjUsIHN0cm9rZURhc2hhcnJheTogXCI2LDRcIn0pLFxuICAgICAgUGxvdC50ZXh0KFt7ejogMS4wNSwgaDogMS4xfV0sIHt4OiBcInpcIiwgeTogXCJoXCIsIHRleHQ6ICgpID0+IFwibm8gc3F1YXNoXCIsIHRleHRBbmNob3I6IFwiZW5kXCIsIGZpbGw6IFwiIzg2OGU5NlwiLCBmb250U2l6ZTogMTN9KSxcbiAgICAgIFBsb3QubGluZShjdXJ2ZSwge3g6IFwielwiLCB5OiBcImhcIiwgc3Ryb2tlOiBwZW5zLmJsdWUsIHN0cm9rZVdpZHRoOiAyLjV9KSxcbiAgICAgIFBsb3QudGV4dChbe3o6IDMuOSwgaDogMC44NX1dLCB7eDogXCJ6XCIsIHk6IFwiaFwiLCB0ZXh0OiAoKSA9PiBcInNxdWFzaCAodGFuaClcIiwgdGV4dEFuY2hvcjogXCJlbmRcIiwgZmlsbDogcGVucy5ibHVlLCBmb250U2l6ZTogMTN9KSxcbiAgICAgIFBsb3QucnVsZVgoW3pdLCB7eTE6IC0xLjIsIHkyOiBoTmV3LCBzdHJva2U6IHBlbnMucmVkLCBzdHJva2VEYXNoYXJyYXk6IFwiNSw0XCIsIHN0cm9rZVdpZHRoOiAxLjV9KSxcbiAgICAgIFBsb3QucnVsZVkoW2hOZXddLCB7eDE6IC00LCB4Mjogeiwgc3Ryb2tlOiBwZW5zLnJlZCwgc3Ryb2tlRGFzaGFycmF5OiBcIjUsNFwiLCBzdHJva2VXaWR0aDogMS41fSksXG4gICAgICBQbG90LmRvdChbe3osIGg6IGhOZXd9XSwge3g6IFwielwiLCB5OiBcImhcIiwgcjogNiwgZmlsbDogcGVucy5yZWR9KSxcbiAgICAgIFBsb3QudGV4dChbe3osIGg6IGhOZXd9XSwge3g6IFwielwiLCB5OiBcImhcIiwgdGV4dDogKCkgPT4gaE5ldy50b0ZpeGVkKDIpLCBkeTogaE5ldyA+PSAwID8gLTE2IDogMTYsIGZpbGw6IHBlbnMucmVkLCBmb250U2l6ZTogMTUsIGZvbnRXZWlnaHQ6IFwiYm9sZFwifSlcbiAgICBdXG4gIH0pKTtcbn1cbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMyIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6IntcbiAgY29uc3QgeiA9IG9uZS53ICogb25lLmggKyBvbmUudSAqIG9uZS54O1xuICBjb25zdCBmID0gdiA9PiB2IDwgMCA/IGAoJHt2LnRvRml4ZWQoMil9KWAgOiB2LnRvRml4ZWQoMik7XG4gIGNvbnN0IGNvbW1lbnQgPSBNYXRoLmFicyh6KSA+IDIgPyBcIlRoYXQncyBhIGJpZyB0b3RhbCwgc28gdGhlIHNxdWFzaCBmbGF0dGVucyBpdCBoYXJkOiBhbnl0aGluZyBwYXN0IGFib3V0IMKxMiBjb21lcyBvdXQgY2xvc2UgdG8gwrExLlwiXG4gICAgICAgICAgICAgICAgOiBNYXRoLmFicyh6KSA8IDAuMyA/IFwiVGhhdCdzIGEgc21hbGwgdG90YWwsIHNvIGl0IHBhc3NlcyB0aHJvdWdoIHRoZSBzcXVhc2ggYWxtb3N0IHVuY2hhbmdlZC5cIlxuICAgICAgICAgICAgICAgIDogXCJcIjtcbiAgcmV0dXJuIG1kYCoqJHtmKG9uZS53KX0gw5cgJHtmKG9uZS5oKX0gKyAke2Yob25lLnUpfSDDlyAke2Yob25lLngpfSA9ICR7ei50b0ZpeGVkKDIpfSoqLCBzcXVhc2hlZDogKioke01hdGgudGFuaCh6KS50b0ZpeGVkKDIpfSoqLiAke2NvbW1lbnR9YDtcbn1cbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtNCIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InZpZXdvZiBwbGF5ID0gSW5wdXRzLmZvcm0oe1xuICB3OiBJbnB1dHMucmFuZ2UoWy0xLjUsIDEuNV0sIHt2YWx1ZTogMC41LCBzdGVwOiAwLjA1LCBsYWJlbDogXCJtZW1vcnkgZGlhbCB3XCJ9KSxcbiAgdTogSW5wdXRzLnJhbmdlKFstMiwgMl0sIHt2YWx1ZTogMSwgc3RlcDogMC4wNSwgbGFiZWw6IFwiaW5wdXQgZGlhbCB1XCJ9KSxcbiAgc3F1YXNoOiBJbnB1dHMucmFkaW8oW1wib25cIiwgXCJvZmZcIl0sIHt2YWx1ZTogXCJvblwiLCBsYWJlbDogXCJzcXVhc2hcIn0pXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC01IiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoidmlld29mIHhzID0ge1xuICBjb25zdCBzdGF0ZSA9IFsxLCAwLCAwLCAtMSwgMCwgMCwgMCwgMCwgMCwgMF07XG4gIGNvbnN0IHdyYXAgPSBodG1sYDxkaXYgc3R5bGU9XCJjdXJzb3I6IHBvaW50ZXJcIiB0aXRsZT1cImNsaWNrIGEgY29sdW1uIHRvIGNoYW5nZSBpdFwiPjwvZGl2PmA7XG4gIGNvbnN0IGRyYXcgPSAoKSA9PiB3cmFwLnJlcGxhY2VDaGlsZHJlbihza2V0Y2hpZnkoaW5wdXRDaGFydChzdGF0ZSkpKTtcbiAgd3JhcC5hZGRFdmVudExpc3RlbmVyKFwiY2xpY2tcIiwgZSA9PiB7XG4gICAgY29uc3QgciA9IHdyYXAucXVlcnlTZWxlY3RvcihcInN2Z1wiKS5nZXRCb3VuZGluZ0NsaWVudFJlY3QoKTtcbiAgICBjb25zdCBweCA9IChlLmNsaWVudFggLSByLmxlZnQpICogc3RyaXAud2lkdGggLyByLndpZHRoO1xuICAgIGNvbnN0IHQgPSBNYXRoLmZsb29yKChweCAtIHN0cmlwLmxlZnQpIC8gKHN0cmlwLndpZHRoIC0gc3RyaXAubGVmdCAtIHN0cmlwLnJpZ2h0KSAqIDEwKTtcbiAgICBpZiAodCA8IDAgfHwgdCA+IDkpIHJldHVybjtcbiAgICBzdGF0ZVt0XSA9IHN0YXRlW3RdID09PSAwID8gMSA6IHN0YXRlW3RdID09PSAxID8gLTEgOiAwO1xuICAgIGRyYXcoKTtcbiAgICB3cmFwLnZhbHVlID0gc3RhdGUuc2xpY2UoKTtcbiAgICB3cmFwLmRpc3BhdGNoRXZlbnQobmV3IEV2ZW50KFwiaW5wdXRcIiwge2J1YmJsZXM6IHRydWV9KSk7XG4gIH0pO1xuICBkcmF3KCk7XG4gIHdyYXAudmFsdWUgPSBzdGF0ZS5zbGljZSgpO1xuICByZXR1cm4gd3JhcDtcbn1cbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtNiIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6IntcbiAgY29uc3QgaCA9IHJ1bkNlbGwoeHMsIHBsYXkudywgcGxheS51LCBwbGF5LnNxdWFzaCA9PT0gXCJvblwiKTtcbiAgY29uc3QgZGF0YSA9IGgubWFwKCh2LCBpKSA9PiAoe3Q6IGkgKyAxLCBoOiB2fSkpO1xuICBjb25zdCBvbiA9IHBsYXkuc3F1YXNoID09PSBcIm9uXCI7XG4gIGNvbnN0IGxvID0gb24gPyAtMS4yNSA6IE1hdGgubWluKC0xLjI1LCBkMy5taW4oaCkgKiAxLjE1IC0gMC4xKTtcbiAgY29uc3QgaGkgPSBvbiA/IDEuMjUgOiBNYXRoLm1heCgxLjI1LCBkMy5tYXgoaCkgKiAxLjE1ICsgMC4xKTtcbiAgY29uc3QgbGFiZWwgPSB2ID0+IE1hdGguYWJzKHYpID49IDEwID8gdi50b0ZpeGVkKDApIDogdi50b0ZpeGVkKDIpO1xuICByZXR1cm4gc2tldGNoaWZ5KFBsb3QucGxvdCh7XG4gICAgd2lkdGg6IHN0cmlwLndpZHRoLCBoZWlnaHQ6IDMwMCwgbWFyZ2luVG9wOiAzNSwgbWFyZ2luTGVmdDogc3RyaXAubGVmdCwgbWFyZ2luUmlnaHQ6IHN0cmlwLnJpZ2h0LCBtYXJnaW5Cb3R0b206IDQ1LFxuICAgIHN0eWxlOiB7Zm9udEZhbWlseTogZm9udCwgZm9udFNpemU6IFwiMTRweFwiLCBiYWNrZ3JvdW5kOiBcIndoaXRlXCJ9LFxuICAgIHg6IHtkb21haW46IFswLjUsIDEwLjVdLCB0aWNrczogZDMucmFuZ2UoMSwgMTEpLCBsYWJlbDogXCJzdGVwXCIsIGxhYmVsQW5jaG9yOiBcImNlbnRlclwiLCBsYWJlbEFycm93OiBcIm5vbmVcIn0sXG4gICAgeToge2RvbWFpbjogW2xvLCBoaV0sIGxhYmVsOiBcIm1lbW9yeVwiLCBsYWJlbEFycm93OiBcIm5vbmVcIn0sXG4gICAgbWFya3M6IFtcbiAgICAgIFBsb3QucnVsZVkoW2xvXSwge3N0cm9rZTogcGVucy5pbmssIHN0cm9rZVdpZHRoOiAyfSksXG4gICAgICBQbG90LnJ1bGVYKFswLjVdLCB7c3Ryb2tlOiBwZW5zLmluaywgc3Ryb2tlV2lkdGg6IDJ9KSxcbiAgICAgIFBsb3QucnVsZVkoWzBdLCB7c3Ryb2tlOiBcIiNjZWQ0ZGFcIn0pLFxuICAgICAgIW9uID8gUGxvdC5ydWxlWShbLTEsIDFdLCB7c3Ryb2tlOiBcIiNhZGI1YmRcIiwgc3Ryb2tlRGFzaGFycmF5OiBcIjUsNFwiLCBzdHJva2VXaWR0aDogMS41fSkgOiBudWxsLFxuICAgICAgUGxvdC5saW5lKGRhdGEsIHt4OiBcInRcIiwgeTogXCJoXCIsIHN0cm9rZTogcGVucy5ibHVlLCBzdHJva2VXaWR0aDogMi41fSksXG4gICAgICBQbG90LmRvdChkYXRhLCB7eDogXCJ0XCIsIHk6IFwiaFwiLCByOiA0LjUsIGZpbGw6IHBlbnMuYmx1ZX0pLFxuICAgICAgUGxvdC50ZXh0KGRhdGEsIHt4OiBcInRcIiwgeTogXCJoXCIsIHRleHQ6IGQgPT4gbGFiZWwoZC5oKSwgbGluZUFuY2hvcjogXCJib3R0b21cIiwgZHk6IC0xMCwgZmlsbDogcGVucy5ibHVlLCBmb250U2l6ZTogMTMsXG4gICAgICAgICAgICAgICAgICAgICAgIGZpbHRlcjogZCA9PiBkLmggPj0gMH0pLFxuICAgICAgUGxvdC50ZXh0KGRhdGEsIHt4OiBcInRcIiwgeTogXCJoXCIsIHRleHQ6IGQgPT4gbGFiZWwoZC5oKSwgbGluZUFuY2hvcjogXCJ0b3BcIiwgZHk6IDEwLFxuICAgICAgICAgICAgICAgICAgICAgICBmaWxsOiBwZW5zLmJsdWUsIGZvbnRTaXplOiAxMywgZmlsdGVyOiBkID0+IGQuaCA8IDB9KVxuICAgIF1cbiAgfSkpO1xufVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC03IiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoibWRgJHtwbGF5Tm90ZSh4cywgcGxheS53LCBwbGF5LnUsIHBsYXkuc3F1YXNoID09PSBcIm9uXCIpfWBcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtOCIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6Ii8vIEhlbHBlcnMgZm9yIHRoZSB0d28gaW50ZXJhY3RpdmUgZmlndXJlcy5cbmZvbnQgPSBcIidIdW1vciBTYW5zJywgJ0NvbWljIE5ldWUnLCAnQ29taWMgU2FucyBNUycsIGN1cnNpdmVcIlxucGVucyA9ICh7aW5rOiBcIiMxZTFlMWVcIiwgcmVkOiBcIiNlMDMxMzFcIiwgYmx1ZTogXCIjMTk3MWMyXCIsIGdyZWVuOiBcIiMyZjllNDRcIn0pXG5zdHJpcCA9ICh7d2lkdGg6IDcwMCwgbGVmdDogNTUsIHJpZ2h0OiAyMH0pXG5cbnJ1bkNlbGwgPSAoaW5wdXRzLCB3LCB1LCBzcXVhc2gpID0+IHtcbiAgbGV0IGggPSAwO1xuICByZXR1cm4gaW5wdXRzLm1hcCh4ID0+IChoID0gc3F1YXNoID8gTWF0aC50YW5oKHcgKiBoICsgdSAqIHgpIDogdyAqIGggKyB1ICogeCkpO1xufVxuXG5pbnB1dENoYXJ0ID0gKHN0YXRlKSA9PiB7XG4gIGNvbnN0IGRhdGEgPSBzdGF0ZS5tYXAoKHgsIGkpID0+ICh7dDogaSArIDEsIHh9KSk7XG4gIHJldHVybiBQbG90LnBsb3Qoe1xuICAgIHdpZHRoOiBzdHJpcC53aWR0aCwgaGVpZ2h0OiAxNTAsIG1hcmdpblRvcDogMjUsIG1hcmdpbkxlZnQ6IHN0cmlwLmxlZnQsIG1hcmdpblJpZ2h0OiBzdHJpcC5yaWdodCwgbWFyZ2luQm90dG9tOiAzMCxcbiAgICBzdHlsZToge2ZvbnRGYW1pbHk6IGZvbnQsIGZvbnRTaXplOiBcIjE0cHhcIiwgYmFja2dyb3VuZDogXCJ3aGl0ZVwifSxcbiAgICB4OiB7ZG9tYWluOiBbMC41LCAxMC41XSwgdGlja3M6IGQzLnJhbmdlKDEsIDExKSwgbGFiZWw6IG51bGx9LFxuICAgIHk6IHtkb21haW46IFstMS40LCAxLjRdLCB0aWNrczogWy0xLCAwLCAxXSwgbGFiZWw6IFwiaW5wdXRcIiwgbGFiZWxBcnJvdzogXCJub25lXCJ9LFxuICAgIG1hcmtzOiBbXG4gICAgICBQbG90LnJ1bGVYKFswLjVdLCB7c3Ryb2tlOiBwZW5zLmluaywgc3Ryb2tlV2lkdGg6IDJ9KSxcbiAgICAgIFBsb3QucnVsZVkoWzBdLCB7c3Ryb2tlOiBcIiNjZWQ0ZGFcIn0pLFxuICAgICAgUGxvdC5ydWxlWChkMy5yYW5nZSgxLCAxMCkubWFwKHQgPT4gdCArIDAuNSksIHtzdHJva2U6IFwiI2YxZjNmNVwifSksXG4gICAgICBQbG90LnJ1bGVYKGRhdGEuZmlsdGVyKGQgPT4gZC54ICE9PSAwKSwge3g6IFwidFwiLCB5MTogMCwgeTI6IFwieFwiLCBzdHJva2VXaWR0aDogMjIsXG4gICAgICAgICAgICAgICAgIHN0cm9rZTogZCA9PiBkLnggPiAwID8gcGVucy5ncmVlbiA6IHBlbnMucmVkfSksXG4gICAgICBQbG90LnRleHQoZGF0YSwge3g6IFwidFwiLCB5OiBkID0+IGQueCA9PT0gMCA/IDAuMyA6IGQueCAqIDEuMjUsIHRleHQ6IGQgPT4gZC54ID4gMCA/IFwiKzFcIiA6IGQueCA8IDAgPyBcIuKIkjFcIiA6IFwiMFwiLFxuICAgICAgICAgICAgICAgICAgICAgICBmb250U2l6ZTogMTMsIGZpbGw6IHBlbnMuaW5rfSlcbiAgICBdXG4gIH0pO1xufVxuXG4vLyBUaGUgb25lLWxpbmUgbm90ZSB1bmRlciB0aGUgcGxheWdyb3VuZDogd2hhdCB0aGUgZGlhbHMgYXJlIGRvaW5nIHJpZ2h0IG5vdy5cbnBsYXlOb3RlID0gKGlucHV0cywgdywgdSwgc3F1YXNoKSA9PiB7XG4gIGNvbnN0IGYgPSB2ID0+IHYudG9GaXhlZCgyKTtcbiAgaWYgKHUgPT09IDApIHJldHVybiBgV2l0aCAqKnUgPSAwKiogdGhlIGNlbGwgaWdub3JlcyBpdHMgaW5wdXRzLCBzbyB0aGUgbWVtb3J5IHN0YXlzIGF0IDAuYDtcbiAgaWYgKHcgPT09IDApIHJldHVybiBgV2l0aCAqKncgPSAwKiogdGhlcmUncyBubyBtZW1vcnkgYXQgYWxsOiBlYWNoIHN0ZXAncyBtZW1vcnkgaXMganVzdCB0aGF0IHN0ZXAncyBpbnB1dCwgc3F1YXNoZWQuYDtcbiAgaWYgKCFzcXVhc2ggJiYgTWF0aC5hYnModykgPiAxKSB7XG4gICAgY29uc3QgaCA9IHJ1bkNlbGwoaW5wdXRzLCB3LCB1LCBmYWxzZSk7XG4gICAgcmV0dXJuIGBXaXRob3V0IHRoZSBzcXVhc2gsICoqdyA9ICR7Zih3KX0qKiBtdWx0aXBsaWVzIHRoZSBtZW1vcnkgYnkgJHtmKHcpfSBhdCBldmVyeSBzdGVwLCBzbyBpdCBrZWVwcyBncm93aW5nOiBieSBzdGVwIDEwIGl0IGlzICoqJHtoWzldLnRvRml4ZWQoMSl9KiosIGFuZCBub3RoaW5nIHN0b3BzIGl0LmA7XG4gIH1cbiAgaWYgKHNxdWFzaCAmJiBNYXRoLmFicyh3KSA+IDEpIHtcbiAgICBsZXQgcCA9IDE7XG4gICAgZm9yIChsZXQgaSA9IDA7IGkgPCA1MDA7IGkrKykgcCA9IE1hdGgudGFuaChNYXRoLmFicyh3KSAqIHApO1xuICAgIHJldHVybiB3ID4gMFxuICAgICAgPyBgV2l0aCAqKncgPSAke2Yodyl9KiosIGJpZ2dlciB0aGFuIDEsIHRoZSBzcXVhc2ggc3RvcHMgdGhlIGJsb3ctdXAsIGJ1dCB0aGUgY2VsbCBnZXRzIHN0dWNrOiBvbmNlIGFueXRoaW5nIGhhcHBlbnMsIHRoZSBtZW1vcnkgc2V0dGxlcyBuZWFyICoqwrEke2YocCl9KiogYW5kIG5ldmVyIGZhZGVzIGJhY2sgdG8gMC4gSXQgY2FuJ3QgZm9yZ2V0LmBcbiAgICAgIDogYFdpdGggKip3ID0gJHtmKHcpfSoqLCB0aGUgY2VsbCBnZXRzIHN0dWNrIGZsaXBwaW5nIGJldHdlZW4gKiorJHtmKHApfSoqIGFuZCAqKuKIkiR7ZihwKX0qKiBmb3IgZXZlci4gSXQgY2FuJ3QgZm9yZ2V0LmA7XG4gIH1cbiAgLy8gSG93IG1hbnkgcXVpZXQgc3RlcHMgdW50aWwgYSBzaW5nbGUgZXZlbnQgZmFkZXMgYmVsb3cgYSB0ZW50aCBvZiBpdHMgc2l6ZT9cbiAgY29uc3QgZmlyc3QgPSBzcXVhc2ggPyBNYXRoLnRhbmgodSkgOiB1O1xuICBsZXQgaCA9IGZpcnN0LCBuID0gMDtcbiAgd2hpbGUgKE1hdGguYWJzKGgpID49IDAuMSAqIE1hdGguYWJzKGZpcnN0KSAmJiBuIDwgMjAwKSB7IGggPSBzcXVhc2ggPyBNYXRoLnRhbmgodyAqIGgpIDogdyAqIGg7IG4rKzsgfVxuICBjb25zdCBmYWRlID0gbiA+PSAyMDAgPyBcIm1vcmUgdGhhbiAyMDAgcXVpZXQgc3RlcHNcIiA6IGAke259IHF1aWV0IHN0ZXAke24gPT09IDEgPyBcIlwiIDogXCJzXCJ9YDtcbiAgaWYgKHcgPCAwKSByZXR1cm4gYCoqdyA9ICR7Zih3KX0qKiBpcyBuZWdhdGl2ZSwgc28gdGhlIG1lbW9yeSBmbGlwcyBzaWduIGF0IGV2ZXJ5IHF1aWV0IHN0ZXA6IGEgZ3JlYXQgZGF5IGlzIHJlbWVtYmVyZWQgYXMgYmFkIHRoZSBuZXh0IGRheSwgdGhlbiBnb29kIGFnYWluLiBJdCBmYWRlcyBiZWxvdyBhIHRlbnRoIG9mIGl0cyBzaXplIGFmdGVyICR7ZmFkZX0uYDtcbiAgaWYgKCFzcXVhc2ggJiYgdyA9PT0gMSkgcmV0dXJuIGBXaXRoICoqdyA9IDEqKiBhbmQgbm8gc3F1YXNoLCBub3RoaW5nIGlzIGV2ZXIgZm9yZ290dGVuOiBldmVyeSBpbnB1dCBzdGF5cyBpbiB0aGUgbWVtb3J5IGF0IGZ1bGwgc2l6ZS5gO1xuICByZXR1cm4gYEVhY2ggcXVpZXQgc3RlcCBrZWVwcyAqKiR7Zih3KX0qKiBvZiB0aGUgbWVtb3J5JHtzcXVhc2ggPyBcIiAoYSBsaXR0bGUgbGVzcywgYWZ0ZXIgdGhlIHNxdWFzaClcIiA6IFwiXCJ9LCBzbyBhIHNpbmdsZSBldmVudCBmYWRlcyBiZWxvdyBhIHRlbnRoIG9mIGl0cyBzaXplIGFmdGVyICoqJHtmYWRlfSoqLmA7XG59XG5cbi8vIEdpdmUgYW4gT2JzZXJ2YWJsZSBQbG90IGNoYXJ0IHRoZSBzYW1lIGhhbmQtZHJhd24gd29iYmxlIGFzIHRoZSBtYXRwbG90bGliIGZpZ3VyZXMuXG5za2V0Y2hpZnkgPSAoc3ZnKSA9PiB7XG4gIGNvbnN0IGlkID0gXCJ3b2JibGUtXCIgKyBNYXRoLnJhbmRvbSgpLnRvU3RyaW5nKDM2KS5zbGljZSgyKTtcbiAgY29uc3QgbnMgPSBcImh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnXCI7XG4gIGNvbnN0IGRlZnMgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50TlMobnMsIFwiZGVmc1wiKTtcbiAgZGVmcy5pbm5lckhUTUwgPSBgPGZpbHRlciBpZD1cIiR7aWR9XCIgZmlsdGVyVW5pdHM9XCJ1c2VyU3BhY2VPblVzZVwiIHg9XCIwXCIgeT1cIjBcIiB3aWR0aD1cIjEwMCVcIiBoZWlnaHQ9XCIxMDAlXCI+XG4gICAgICA8ZmVUdXJidWxlbmNlIHR5cGU9XCJmcmFjdGFsTm9pc2VcIiBiYXNlRnJlcXVlbmN5PVwiMC4wMlwiIG51bU9jdGF2ZXM9XCIyXCIgc2VlZD1cIjRcIiByZXN1bHQ9XCJub2lzZVwiLz5cbiAgICAgIDxmZURpc3BsYWNlbWVudE1hcCBpbj1cIlNvdXJjZUdyYXBoaWNcIiBpbjI9XCJub2lzZVwiIHNjYWxlPVwiNFwiIHhDaGFubmVsU2VsZWN0b3I9XCJSXCIgeUNoYW5uZWxTZWxlY3Rvcj1cIkdcIi8+XG4gICAgPC9maWx0ZXI+YDtcbiAgc3ZnLnByZXBlbmQoZGVmcyk7XG4gIHN2Zy5xdWVyeVNlbGVjdG9yQWxsKFwicGF0aCwgbGluZSwgY2lyY2xlXCIpLmZvckVhY2goZWwgPT4gZWwuc2V0QXR0cmlidXRlKFwiZmlsdGVyXCIsIGB1cmwoIyR7aWR9KWApKTtcbiAgcmV0dXJuIHN2Zztcbn1cbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgnb25lJykifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXRRdWlldCIsInNvdXJjZSI6InNoaW55SW5wdXQoJ3BsYXknKSJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgneHMnKSJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../posts/rnn-cell";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
