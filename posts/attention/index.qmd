@@ -164,3 +164,133 @@ it, and becomes a blend of them.
 That leaves two things to pin down with numbers. How do we measure **how well
 two words match**? And how do we turn those matches into **how much to
 listen**, so that the listening adds up to exactly one whole blend?
+
+## Score, share, blend
+
+Each of the three ideas becomes one small calculation: a **score** for how well
+two words match, a **share** for how much to listen, and a **blend**.
+
+### Step 1: score how well two words match
+
+Two symbols first:
+
+- $(a_1, a_2)$: the two numbers of the word doing the looking. The small 1 means
+  "first number" (how watery), the small 2 means "second number" (how
+  money-ish). For bank, $(a_1, a_2) = (1, 1)$.
+- $(x_1, x_2)$: the two numbers of a word it looks at. For river, $(x_1, x_2) = (2, 0)$.
+
+$$
+\text{score} = a_1 x_1 + a_2 x_2
+$$
+
+*In words: multiply the two watery numbers, multiply the two money-ish numbers,
+and add.*
+
+This is called the **dot product**. Why does it measure a match? A product is
+big only when *both* numbers are big, so the score grows when the two words are
+strong on the same quality. If one word is all water and the other all money,
+every product has a zero in it, and the score is 0. A negative number would mean
+the opposite of a quality (say, "dry" for watery), and multiplying a positive by
+a negative gives a negative score. On the map, that means:
+
+```{python}
+#| label: fig-dot
+#| fig-cap: "The score, drawn as arrows from the corner of the map. bank (orange) is the same in all three panels; the grey arrow is the word it looks at. Pointing the same way gives a big score, at right angles gives 0, and pointing opposite ways gives a negative score."
+cases = [("same direction", np.array([2.0, 2.0])),
+         ("at right angles", np.array([1.0, -1.0])),
+         ("opposite", np.array([-1.0, -1.0]))]
+bank = words["bank"]
+with sketch():
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.8))
+    for ax, (name, other) in zip(axes, cases):
+        ax.set_xlim(-1.6, 2.6); ax.set_ylim(-1.6, 2.6); ax.set_aspect("equal")
+        ax.set_xticks([]); ax.set_yticks([])
+        for side in ("left", "bottom"): ax.spines[side].set_visible(False)
+        ax.axhline(0, color="#ced4da", lw=1); ax.axvline(0, color="#ced4da", lw=1)
+        for v, c in ((other, "#495057"), (bank, ink["bank"])):
+            ax.annotate("", xy=v, xytext=(0, 0),
+                        arrowprops=dict(arrowstyle="-|>", lw=2.5, color=c, mutation_scale=18))
+        num = lambda v: f"{v:g}" if v >= 0 else f"({v:g})".replace("-", "−")
+        score = bank @ other
+        ax.set_title(f"{name}\n1×{num(other[0])} + 1×{num(other[1])} = {score:g}".replace("-", "−"),
+                     fontsize=13)
+    plt.tight_layout(); plt.show()
+```
+
+The score also grows with the size of the numbers: river at (2, 0) is *very*
+watery, so it scores higher with bank than a mildly watery word would. Bigger
+match, louder voice.
+
+### Step 2: turn scores into shares
+
+The scores can be any numbers: 0, 2, even negative. What we want are **shares**:
+how much of bank's attention goes to each word, all positive and adding up to 1
+(one whole). Two moves get us there.
+
+First, pass every score through $e^{\text{score}}$. A quick reminder: $e$ is a
+fixed number, about 2.72, and $e^{\text{score}}$ means 2.72 raised to that power.
+It has two properties we need. It turns *any* number into a positive one
+($e^{-2} \approx 0.14$, $e^{0} = 1$, $e^{2} \approx 7.39$), and it stretches the
+gaps, so a slightly higher score becomes a much bigger number.
+
+Then divide each result by their total. For the phrase "the river bank", the
+share bank gives to a word $x$ is:
+
+$$
+\text{share of } x = \frac{e^{\text{score of } x}}{e^{\text{score of the}} + e^{\text{score of river}} + e^{\text{score of bank}}}
+$$
+
+*In words: each word's $e^{\text{score}}$, as a fraction of all of them added together.*
+
+Dividing by the total is what makes the shares add up to exactly 1. This two-move
+recipe has a name you'll see everywhere: **softmax**. Here it is on bank's own
+scores (we'll check these numbers by hand in the next section):
+
+```{python}
+#| label: fig-softmax
+#| fig-cap: "Softmax on bank's scores in \"the river bank\". Left: the scores. Middle: after e to the power of each score, all positive, gaps stretched. Right: divided by their total, the shares add up to 1."
+phrase = ["the", "river", "bank"]
+X = np.array([words[w] for w in phrase])
+scores = X @ words["bank"]
+stages = [("scores", scores, "{:g}"),
+          ("e to the score", np.exp(scores), "{:.2f}"),
+          ("shares (add to 1)", np.exp(scores) / np.exp(scores).sum(), "{:.2f}")]
+with sketch():
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.4))
+    for ax, (title, vals, fmt) in zip(axes, stages):
+        ax.bar(phrase, vals, color=[ink[w] for w in phrase], width=0.6)
+        for i, v in enumerate(vals):
+            ax.text(i, v, fmt.format(v), ha="center", va="bottom", fontsize=12)
+        ax.set_title(title, fontsize=13); ax.set_yticks([])
+        ax.set_ylim(0, vals.max() * 1.25)
+    plt.tight_layout(); plt.show()
+```
+
+::: {.callout-tip title="Why e, and not 2 or 10?" collapse="true"}
+Any number bigger than 1 would make scores positive and stretch the gaps. A
+bigger base stretches harder, so the biggest score grabs more of the attention;
+a base closer to 1 spreads it more evenly. So the base works like a
+*sharpness* knob. Using $e$ is the standard choice because it makes the maths of
+training tidier, and the sharpness gets tuned another way, which you'll get to
+turn yourself further down.
+:::
+
+### Step 3: blend
+
+Now bank becomes a mix of all the words, each weighted by its share:
+
+$$
+\text{new bank} = (\text{share of the}) \times \text{the} \;+\; (\text{share of river}) \times \text{river} \;+\; (\text{share of bank}) \times \text{bank}
+$$
+
+*In words: take a share-sized piece of each word and add the pieces up.*
+
+Multiplying a word by a share means multiplying both its numbers; adding words
+means adding watery to watery and money-ish to money-ish. Because the shares add
+up to 1, this is an *average*: just one where the words bank listens to count
+for more. The result is two new numbers, a new spot on the meaning map.
+
+Score, share, blend: that's all of it. Together the three steps are called
+**attention** (more exactly *self*-attention, because the words of a phrase are
+looking at each other). The next section puts real numbers through all three
+steps with a pencil, and checks where bank lands.
