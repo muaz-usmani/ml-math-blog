@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="dcterms.date" content="2026-12-17">
+<meta name="description" content="The same word means different things in different sentences. Attention, the heart of the transformer, lets each word look at the others and borrow their meaning: score, share, blend.">
+
+<title>Attention: how a word borrows meaning from its neighbours – No Magic, Just Math</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-48eea8e06ff06eb442a2daacfce5ac08.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
+
+
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+
+  <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
+  <script>document.addEventListener("DOMContentLoaded", function () {
+ var mathElements = document.getElementsByClassName("math");
+ var macros = [];
+ for (var i = 0; i < mathElements.length; i++) {
+  var texText = mathElements[i].firstChild;
+  if (mathElements[i].tagName == "SPAN") {
+   katex.render(texText.data, mathElements[i], {
+    displayMode: mathElements[i].classList.contains('display'),
+    throwOnError: false,
+    macros: macros,
+    fleqn: false
+   });
+}}});
+  </script>
+  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.css">
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+</head>
+
+<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">No Magic, Just Math</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#one-word-two-meanings" id="toc-one-word-two-meanings" class="nav-link active" data-scroll-target="#one-word-two-meanings">One word, two meanings</a></li>
+  <li><a href="#look-around-then-blend" id="toc-look-around-then-blend" class="nav-link" data-scroll-target="#look-around-then-blend">Look around, then blend</a></li>
+  <li><a href="#score-share-blend" id="toc-score-share-blend" class="nav-link" data-scroll-target="#score-share-blend">Score, share, blend</a>
+  <ul class="collapse">
+  <li><a href="#step-1-score-how-well-two-words-match" id="toc-step-1-score-how-well-two-words-match" class="nav-link" data-scroll-target="#step-1-score-how-well-two-words-match">Step 1: score how well two words match</a></li>
+  <li><a href="#step-2-turn-scores-into-shares" id="toc-step-2-turn-scores-into-shares" class="nav-link" data-scroll-target="#step-2-turn-scores-into-shares">Step 2: turn scores into shares</a></li>
+  <li><a href="#step-3-blend" id="toc-step-3-blend" class="nav-link" data-scroll-target="#step-3-blend">Step 3: blend</a></li>
+  </ul></li>
+  <li><a href="#bank-by-hand" id="toc-bank-by-hand" class="nav-link" data-scroll-target="#bank-by-hand">Bank, by hand</a></li>
+  <li><a href="#move-the-neighbour" id="toc-move-the-neighbour" class="nav-link" data-scroll-target="#move-the-neighbour">Move the neighbour</a></li>
+  <li><a href="#where-this-lives-in-a-transformer" id="toc-where-this-lives-in-a-transformer" class="nav-link" data-scroll-target="#where-this-lives-in-a-transformer">Where this lives in a transformer</a></li>
+  <li><a href="#recap" id="toc-recap" class="nav-link" data-scroll-target="#recap">Recap</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Attention: how a word borrows meaning from its neighbours</h1>
+  <div class="quarto-categories">
+    <div class="quarto-category">attention</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    The same word means different things in different sentences. Attention, the heart of the transformer, lets each word look at the others and borrow their meaning: score, share, blend.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 17, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div id="setup" class="cell" data-execution_count="1">
+<details class="code-fold">
+<summary>Setup: each word as two numbers</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys<span class="op">;</span> sys.path.insert(<span class="dv">0</span>, <span class="st">"../.."</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> figures.sketch <span class="im">import</span> sketch</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Each word is two numbers: (how watery, how money-ish).</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>words <span class="op">=</span> {</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"the"</span>:   np.array([<span class="fl">0.0</span>, <span class="fl">0.0</span>]),</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"river"</span>: np.array([<span class="fl">2.0</span>, <span class="fl">0.0</span>]),</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"loan"</span>:  np.array([<span class="fl">0.0</span>, <span class="fl">2.0</span>]),</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="st">"bank"</span>:  np.array([<span class="fl">1.0</span>, <span class="fl">1.0</span>]),</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># One pen colour per word, used in every figure of the post.</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>ink <span class="op">=</span> {<span class="st">"the"</span>: <span class="st">"#868e96"</span>, <span class="st">"river"</span>: <span class="st">"#1971c2"</span>, <span class="st">"loan"</span>: <span class="st">"#2f9e44"</span>, <span class="st">"bank"</span>: <span class="st">"#f08c00"</span>}</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> w, v <span class="kw">in</span> words.items():</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>w<span class="sc">:&gt;5}</span><span class="ss">: watery </span><span class="sc">{</span>v[<span class="dv">0</span>]<span class="sc">:.0f}</span><span class="ss">, money-ish </span><span class="sc">{</span>v[<span class="dv">1</span>]<span class="sc">:.0f}</span><span class="ss">"</span>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> attend(sentence, who):</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""How much `who` listens to each word of `sentence`, and its new numbers.</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co">    Score = multiply matching numbers and add; share = e^score / total; blend."""</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    X <span class="op">=</span> np.array([words[w] <span class="cf">for</span> w <span class="kw">in</span> sentence])</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    scores <span class="op">=</span> X <span class="op">@</span> words[who]</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    shares <span class="op">=</span> np.exp(scores) <span class="op">/</span> np.exp(scores).<span class="bu">sum</span>()</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> shares, shares <span class="op">@</span> X</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>shares, new_bank <span class="op">=</span> attend([<span class="st">"the"</span>, <span class="st">"river"</span>, <span class="st">"bank"</span>], <span class="st">"bank"</span>)</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"bank listens to the, river, bank:"</span>, shares.<span class="bu">round</span>(<span class="dv">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>  the: watery 0, money-ish 0
+river: watery 2, money-ish 0
+ loan: watery 0, money-ish 2
+ bank: watery 1, money-ish 1
+bank listens to the, river, bank: [0.063 0.468 0.468]</code></pre>
+</div>
+</div>
+<section id="one-word-two-meanings" class="level2">
+<h2 class="anchored" data-anchor-id="one-word-two-meanings">One word, two meanings</h2>
+<p>Read these two short phrases:</p>
+<ul>
+<li>the river <strong>bank</strong></li>
+<li>the <strong>bank</strong> loan</li>
+</ul>
+<p>You knew at once that the first bank is the muddy edge of a river and the second is a place that lends money. Nobody told you. The word is spelled the same both times; you worked out its meaning from the word next to it.</p>
+<p>A computer finds this harder. Before a model can do anything with words, it turns each word into a short list of numbers, and a word gets <strong>the same list every time it appears</strong>. Real models use hundreds of numbers per word, learned from huge amounts of text. We’ll use just two, so we can draw them: how <em>watery</em> a word is, and how <em>money-ish</em> it is.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>word</th>
+<th style="text-align: center;">how watery</th>
+<th style="text-align: center;">how money-ish</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>the</td>
+<td style="text-align: center;">0</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr class="even">
+<td>river</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr class="odd">
+<td>loan</td>
+<td style="text-align: center;">0</td>
+<td style="text-align: center;">2</td>
+</tr>
+<tr class="even">
+<td>bank</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">1</td>
+</tr>
+</tbody>
+</table>
+<p>Read the two numbers as a spot on a map: across for watery, up for money-ish. Words with similar meanings sit close together. Call it the <strong>meaning map</strong>.</p>
+<div id="cell-fig-map" class="cell" data-execution_count="2">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> sketch():</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">5.6</span>, <span class="fl">5.0</span>))</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    ax.set_xlim(<span class="op">-</span><span class="fl">0.4</span>, <span class="fl">2.7</span>)<span class="op">;</span> ax.set_ylim(<span class="op">-</span><span class="fl">0.4</span>, <span class="fl">2.7</span>)<span class="op">;</span> ax.set_aspect(<span class="st">"equal"</span>)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    ax.set_xticks([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>])<span class="op">;</span> ax.set_yticks([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>])</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    ax.set_xlabel(<span class="st">"how watery"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"how money-ish"</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> w, (x, y) <span class="kw">in</span> words.items():</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        ax.scatter(x, y, s<span class="op">=</span><span class="dv">140</span>, color<span class="op">=</span>ink[w], zorder<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">0.12</span>, <span class="op">-</span><span class="fl">0.25</span>, <span class="st">"the"</span>, color<span class="op">=</span>ink[<span class="st">"the"</span>], fontsize<span class="op">=</span><span class="dv">14</span>)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">2.0</span>, <span class="fl">0.15</span>, <span class="st">"river"</span>, color<span class="op">=</span>ink[<span class="st">"river"</span>], fontsize<span class="op">=</span><span class="dv">14</span>, ha<span class="op">=</span><span class="st">"center"</span>)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">0.15</span>, <span class="fl">2.0</span>, <span class="st">"loan"</span>, color<span class="op">=</span>ink[<span class="st">"loan"</span>], fontsize<span class="op">=</span><span class="dv">14</span>, va<span class="op">=</span><span class="st">"center"</span>)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">1.12</span>, <span class="fl">1.08</span>, <span class="st">"bank"</span>, color<span class="op">=</span>ink[<span class="st">"bank"</span>], fontsize<span class="op">=</span><span class="dv">14</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    hint <span class="op">=</span> <span class="bu">dict</span>(arrowstyle<span class="op">=</span><span class="st">"-|&gt;"</span>, lw<span class="op">=</span><span class="fl">1.8</span>, ls<span class="op">=</span><span class="st">"--"</span>, color<span class="op">=</span>ink[<span class="st">"bank"</span>], mutation_scale<span class="op">=</span><span class="dv">16</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(<span class="fl">1.6</span>, <span class="fl">0.4</span>), xytext<span class="op">=</span>(<span class="fl">1.08</span>, <span class="fl">0.92</span>), arrowprops<span class="op">=</span>hint)</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(<span class="fl">0.4</span>, <span class="fl">1.6</span>), xytext<span class="op">=</span>(<span class="fl">0.92</span>, <span class="fl">1.08</span>), arrowprops<span class="op">=</span>hint)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">1.65</span>, <span class="fl">0.55</span>, <span class="st">"in </span><span class="ch">\"</span><span class="st">the river bank</span><span class="ch">\"</span><span class="st">?"</span>, color<span class="op">=</span>ink[<span class="st">"bank"</span>], fontsize<span class="op">=</span><span class="dv">11</span>)</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">0.45</span>, <span class="fl">1.75</span>, <span class="st">"in </span><span class="ch">\"</span><span class="st">the bank loan</span><span class="ch">\"</span><span class="st">?"</span>, color<span class="op">=</span>ink[<span class="st">"bank"</span>], fontsize<span class="op">=</span><span class="dv">11</span>)</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-map" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-map-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-map-output-1.png" width="448" height="450" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-map-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: The meaning map. Each word sits at its two numbers. “bank” sits halfway between water and money, at the same spot in both phrases. It should slide toward “river” in one phrase and toward “loan” in the other.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>“bank” is stuck in the middle, at (1, 1): a bit of water, a bit of money. Its numbers were fixed before the model ever saw the sentence, so it sits in the same spot in both phrases. To mean the riverside in the first phrase, it should slide toward “river”. In the second, it should slide toward “loan”.</p>
+<p>The <a href="../rnn-cell/">RNN cell</a> from the last post can’t do this well. It reads left to right, keeping one running memory, so when it reaches “bank” in “the bank loan” it hasn’t read “loan” yet. We need something more direct.</p>
+<p>So here is the question for the rest of this post: <strong>how can “bank” move on the map, depending on which words are around it</strong>, using nothing but arithmetic on the numbers in that table? The answer is a small rule called <strong>attention</strong>, and it’s the heart of the <strong>transformer</strong>, the design behind today’s chatbots and translation apps.</p>
+</section>
+<section id="look-around-then-blend" class="level2">
+<h2 class="anchored" data-anchor-id="look-around-then-blend">Look around, then blend</h2>
+<p>Here’s the whole trick, before any numbers. Take one word, say “bank” in “the river bank”. Let it <strong>look at every word in the phrase</strong>, itself included, and ask of each one: <em>how much do you match me?</em> It <strong>listens more to the words that match it</strong> and less to the ones that don’t. Then it <strong>becomes a blend</strong> of what it heard: mostly the words it listened to most, a pinch of the rest.</p>
+<p>“river” shares bank’s wateriness, so bank listens to it a lot. “the” has nothing in common with bank, so bank barely listens to it. bank also listens to itself, so it doesn’t forget what it was. The blend comes out mostly “river” and “bank”, and that pulls bank toward the water side of the map.</p>
+<div id="cell-fig-listen" class="cell" data-execution_count="3">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.patches <span class="im">import</span> FancyBboxPatch</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> sketch():</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">7.5</span>, <span class="fl">3.8</span>))</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    ax.set_xlim(<span class="op">-</span><span class="fl">0.9</span>, <span class="fl">6.9</span>)<span class="op">;</span> ax.set_ylim(<span class="op">-</span><span class="fl">0.3</span>, <span class="fl">3.1</span>)<span class="op">;</span> ax.set_aspect(<span class="st">"equal"</span>)<span class="op">;</span> ax.axis(<span class="st">"off"</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    phrase <span class="op">=</span> [<span class="st">"the"</span>, <span class="st">"river"</span>, <span class="st">"bank"</span>]</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, (w, share) <span class="kw">in</span> <span class="bu">enumerate</span>(<span class="bu">zip</span>(phrase, shares)):</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> [<span class="dv">0</span>, <span class="dv">3</span>, <span class="dv">6</span>][i]</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        ax.add_patch(FancyBboxPatch((x <span class="op">-</span> <span class="fl">0.55</span>, <span class="fl">2.2</span>), <span class="fl">1.1</span>, <span class="fl">0.6</span>, boxstyle<span class="op">=</span><span class="st">"round,pad=0.06"</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>                                    fc<span class="op">=</span><span class="st">"white"</span>, ec<span class="op">=</span>ink[w], lw<span class="op">=</span><span class="dv">2</span>))</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        ax.text(x, <span class="fl">2.5</span>, w, ha<span class="op">=</span><span class="st">"center"</span>, va<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">15</span>, color<span class="op">=</span>ink[w])</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>(<span class="dv">3</span> <span class="op">+</span> <span class="fl">0.25</span> <span class="op">*</span> (i <span class="op">-</span> <span class="dv">1</span>), <span class="fl">0.75</span>), xytext<span class="op">=</span>(x, <span class="fl">2.1</span>),</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>                    arrowprops<span class="op">=</span><span class="bu">dict</span>(arrowstyle<span class="op">=</span><span class="st">"-|&gt;"</span>, color<span class="op">=</span>ink[w], lw<span class="op">=</span><span class="fl">1.5</span> <span class="op">+</span> <span class="dv">14</span> <span class="op">*</span> share,</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>                                    mutation_scale<span class="op">=</span><span class="dv">14</span> <span class="op">+</span> <span class="dv">20</span> <span class="op">*</span> share))</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>        label <span class="op">=</span> <span class="st">"a little"</span> <span class="cf">if</span> share <span class="op">&lt;</span> <span class="fl">0.2</span> <span class="cf">else</span> <span class="st">"a lot"</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>        lx, ly <span class="op">=</span> [(<span class="fl">0.8</span>, <span class="fl">1.0</span>), (<span class="fl">3.6</span>, <span class="fl">1.45</span>), (<span class="fl">5.2</span>, <span class="fl">1.0</span>)][i]</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>        ax.text(lx, ly, label, ha<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">12</span>, color<span class="op">=</span>ink[w])</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    ax.add_patch(FancyBboxPatch((<span class="fl">1.9</span>, <span class="op">-</span><span class="fl">0.05</span>), <span class="fl">2.2</span>, <span class="fl">0.7</span>, boxstyle<span class="op">=</span><span class="st">"round,pad=0.08"</span>,</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>                                fc<span class="op">=</span><span class="st">"#fff3bf"</span>, ec<span class="op">=</span>ink[<span class="st">"bank"</span>], lw<span class="op">=</span><span class="dv">2</span>))</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="dv">3</span>, <span class="fl">0.3</span>, <span class="st">"new </span><span class="ch">\"</span><span class="st">bank</span><span class="ch">\"</span><span class="st">"</span>, ha<span class="op">=</span><span class="st">"center"</span>, va<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">15</span>, color<span class="op">=</span>ink[<span class="st">"bank"</span>])</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-listen" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-listen-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-listen-output-1.png" width="577" height="262" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-listen-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: “bank” listens to every word in the phrase, itself included, and becomes a blend of them. The thickness of each arrow is how much it listens. Those thicknesses are the real amounts we’ll work out in ‘Bank, by hand’ below.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>An everyday picture of the same thing: you’re at a party with several conversations going on around you. You hear all of them, but you tune in to the ones about things you care about, and what you walk away with is a mix, weighted by how closely you were listening.</p>
+<p>The party picture breaks in two places, and both matter later:</p>
+<ul>
+<li>At a party you can shut a conversation out completely. Attention never does: every word gets at least a little of bank’s attention, even “the”.</li>
+<li>At a party, “things you care about” can be anything. Here, “matches” has a narrow meaning that comes straight from the numbers: words whose numbers are alike match well.</li>
+</ul>
+<p>And bank isn’t special. <strong>Every word in the phrase does the same thing at the same time</strong>: “river” and “the” also look around and become blends. We’ll follow bank because it’s the word that needs it.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>In plain words
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Each word looks at all the words around it, listens most to the ones that match it, and becomes a blend of them.</p>
+</div>
+</div>
+<p>That leaves two things to pin down with numbers. How do we measure <strong>how well two words match</strong>? And how do we turn those matches into <strong>how much to listen</strong>, so that the listening adds up to exactly one whole blend?</p>
+</section>
+<section id="score-share-blend" class="level2">
+<h2 class="anchored" data-anchor-id="score-share-blend">Score, share, blend</h2>
+<p>Each of the three ideas becomes one small calculation: a <strong>score</strong> for how well two words match, a <strong>share</strong> for how much to listen, and a <strong>blend</strong>.</p>
+<section id="step-1-score-how-well-two-words-match" class="level3">
+<h3 class="anchored" data-anchor-id="step-1-score-how-well-two-words-match">Step 1: score how well two words match</h3>
+<p>Two symbols first:</p>
+<ul>
+<li><span class="math inline">(a_1, a_2)</span>: the two numbers of the word doing the looking. The small 1 means “first number” (how watery), the small 2 means “second number” (how money-ish). For bank, <span class="math inline">(a_1, a_2) = (1, 1)</span>.</li>
+<li><span class="math inline">(x_1, x_2)</span>: the two numbers of a word it looks at. For river, <span class="math inline">(x_1, x_2) = (2, 0)</span>.</li>
+</ul>
+<p><span class="math display">
+\text{score} = a_1 x_1 + a_2 x_2
+</span></p>
+<p><em>In words: multiply the two watery numbers, multiply the two money-ish numbers, and add.</em></p>
+<p>This is called the <strong>dot product</strong>. Why does it measure a match? A product is big only when <em>both</em> numbers are big, so the score grows when the two words are strong on the same quality. If one word is all water and the other all money, every product has a zero in it, and the score is 0. A negative number would mean the opposite of a quality (say, “dry” for watery), and multiplying a positive by a negative gives a negative score. On the map, that means:</p>
+<div id="cell-fig-dot" class="cell" data-execution_count="4">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>cases <span class="op">=</span> [(<span class="st">"same direction"</span>, np.array([<span class="fl">2.0</span>, <span class="fl">2.0</span>])),</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>         (<span class="st">"at right angles"</span>, np.array([<span class="fl">1.0</span>, <span class="op">-</span><span class="fl">1.0</span>])),</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>         (<span class="st">"opposite"</span>, np.array([<span class="op">-</span><span class="fl">1.0</span>, <span class="op">-</span><span class="fl">1.0</span>]))]</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>bank <span class="op">=</span> words[<span class="st">"bank"</span>]</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>bank_len <span class="op">=</span> np.linalg.norm(bank)               <span class="co"># 1.41</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>along <span class="op">=</span> bank <span class="op">/</span> bank_len                       <span class="co"># one step along bank's line</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>side <span class="op">=</span> np.array([<span class="fl">0.7071</span>, <span class="op">-</span><span class="fl">0.7071</span>]) <span class="op">*</span> <span class="fl">0.22</span>     <span class="co"># nudge the shadow off the line so it stays visible</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>shadow_ink <span class="op">=</span> <span class="st">"#9c36b5"</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> sketch():</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">3</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">4.4</span>))</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> ax, (name, other) <span class="kw">in</span> <span class="bu">zip</span>(axes, cases):</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>        ax.set_xlim(<span class="op">-</span><span class="fl">1.7</span>, <span class="fl">2.7</span>)<span class="op">;</span> ax.set_ylim(<span class="op">-</span><span class="fl">1.9</span>, <span class="fl">2.7</span>)<span class="op">;</span> ax.set_aspect(<span class="st">"equal"</span>)</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>        ax.set_xticks([])<span class="op">;</span> ax.set_yticks([])</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> edge <span class="kw">in</span> (<span class="st">"left"</span>, <span class="st">"bottom"</span>): ax.spines[edge].set_visible(<span class="va">False</span>)</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>        ax.axhline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">"#ced4da"</span>, lw<span class="op">=</span><span class="dv">1</span>)<span class="op">;</span> ax.axvline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">"#ced4da"</span>, lw<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>        ax.plot([<span class="op">-</span><span class="fl">1.6</span>, <span class="fl">2.6</span>], [<span class="op">-</span><span class="fl">1.6</span>, <span class="fl">2.6</span>], ls<span class="op">=</span><span class="st">":"</span>, lw<span class="op">=</span><span class="fl">1.5</span>, color<span class="op">=</span>ink[<span class="st">"bank"</span>])   <span class="co"># bank's line</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>        shadow <span class="op">=</span> other <span class="op">@</span> along                <span class="co"># signed length of the shadow</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>        foot <span class="op">=</span> shadow <span class="op">*</span> along                 <span class="co"># where the shadow ends</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="bu">abs</span>(shadow) <span class="op">&gt;</span> <span class="fl">1e-9</span>:</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>            ax.plot([other[<span class="dv">0</span>], foot[<span class="dv">0</span>]], [other[<span class="dv">1</span>], foot[<span class="dv">1</span>]], ls<span class="op">=</span><span class="st">"--"</span>, lw<span class="op">=</span><span class="fl">1.3</span>, color<span class="op">=</span><span class="st">"#868e96"</span>)</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>            ax.plot([side[<span class="dv">0</span>], foot[<span class="dv">0</span>] <span class="op">+</span> side[<span class="dv">0</span>]], [side[<span class="dv">1</span>], foot[<span class="dv">1</span>] <span class="op">+</span> side[<span class="dv">1</span>]],</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>                    lw<span class="op">=</span><span class="dv">6</span>, color<span class="op">=</span>shadow_ink, solid_capstyle<span class="op">=</span><span class="st">"butt"</span>)</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>            ax.scatter(<span class="dv">0</span>, <span class="dv">0</span>, s<span class="op">=</span><span class="dv">110</span>, color<span class="op">=</span>shadow_ink, zorder<span class="op">=</span><span class="dv">4</span>)       <span class="co"># no shadow: just a dot</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> v, c <span class="kw">in</span> ((other, <span class="st">"#495057"</span>), (bank, ink[<span class="st">"bank"</span>])):</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>            ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>v, xytext<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">0</span>),</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>                        arrowprops<span class="op">=</span><span class="bu">dict</span>(arrowstyle<span class="op">=</span><span class="st">"-|&gt;"</span>, lw<span class="op">=</span><span class="fl">2.5</span>, color<span class="op">=</span>c, mutation_scale<span class="op">=</span><span class="dv">18</span>))</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>        num <span class="op">=</span> <span class="kw">lambda</span> v: <span class="ss">f"</span><span class="sc">{</span>v<span class="sc">:g}</span><span class="ss">"</span> <span class="cf">if</span> v <span class="op">&gt;=</span> <span class="dv">0</span> <span class="cf">else</span> <span class="ss">f"(</span><span class="sc">{</span>v<span class="sc">:g}</span><span class="ss">)"</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>        score <span class="op">=</span> bank <span class="op">@</span> other</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>        ax.set_title(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ch">\n</span><span class="ss">1×</span><span class="sc">{</span>num(other[<span class="dv">0</span>])<span class="sc">}</span><span class="ss"> + 1×</span><span class="sc">{</span>num(other[<span class="dv">1</span>])<span class="sc">}</span><span class="ss"> = </span><span class="sc">{</span>score<span class="sc">:g}</span><span class="ss">"</span>.replace(<span class="st">"-"</span>, <span class="st">"−"</span>),</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>                     fontsize<span class="op">=</span><span class="dv">13</span>)</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>        shadow_txt <span class="op">=</span> <span class="st">"0"</span> <span class="cf">if</span> <span class="bu">abs</span>(shadow) <span class="op">&lt;</span> <span class="fl">1e-9</span> <span class="cf">else</span> <span class="ss">f"</span><span class="sc">{</span>shadow<span class="sc">:.2f}</span><span class="ss">"</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>        ax.text(<span class="fl">0.5</span>, <span class="op">-</span><span class="fl">0.02</span>, <span class="ss">f"shadow </span><span class="sc">{</span>shadow_txt<span class="sc">}</span><span class="ss"> × bank </span><span class="sc">{</span>bank_len<span class="sc">:.2f}</span><span class="ss"> = </span><span class="sc">{</span>shadow <span class="op">*</span> bank_len<span class="sc">:.0f}</span><span class="ss">"</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>                .replace(<span class="st">"-"</span>, <span class="st">"−"</span>), transform<span class="op">=</span>ax.transAxes, ha<span class="op">=</span><span class="st">"center"</span>, va<span class="op">=</span><span class="st">"top"</span>,</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>                fontsize<span class="op">=</span><span class="dv">12</span>, color<span class="op">=</span>shadow_ink)</span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>    plt.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-dot" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-dot-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-dot-output-1.png" width="939" height="390" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-dot-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: The score, drawn as arrows from the corner of the map. bank (orange) is the same in all three panels; the grey arrow is the word it looks at. The purple bar is the grey arrow’s shadow on bank’s line (dotted). Score = shadow length × bank’s length (1.41), and a shadow that points backwards counts as negative.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>You can see the score in the picture, too. Shine a light straight onto bank’s line and look at the grey arrow’s <strong>shadow</strong> (purple). The score is the shadow’s length times the length of bank’s arrow, counted as negative when the shadow points backwards. Same direction: a long shadow and a big score. Right angles: no shadow at all, and a score of 0. Opposite: a shadow pointing backwards, and a negative score. Multiplying matching numbers and adding is just a quick way to get the same answer.</p>
+<p>The score also grows with the size of the numbers: river at (2, 0) is <em>very</em> watery, so it scores higher with bank than a mildly watery word would. Bigger match, louder voice.</p>
+</section>
+<section id="step-2-turn-scores-into-shares" class="level3">
+<h3 class="anchored" data-anchor-id="step-2-turn-scores-into-shares">Step 2: turn scores into shares</h3>
+<p>The scores can be any numbers: 0, 2, even negative. What we want are <strong>shares</strong>: how much of bank’s attention goes to each word, all positive and adding up to 1 (one whole). Two moves get us there.</p>
+<p>First, pass every score through <span class="math inline">e^{\text{score}}</span>. A quick reminder: <span class="math inline">e</span> is a fixed number, about 2.72, and <span class="math inline">e^{\text{score}}</span> means 2.72 raised to that power. It has two properties we need. It turns <em>any</em> number into a positive one (<span class="math inline">e^{-2} \approx 0.14</span>, <span class="math inline">e^{0} = 1</span>, <span class="math inline">e^{2} \approx 7.39</span>), and it stretches the gaps, so a slightly higher score becomes a much bigger number.</p>
+<p>Then divide each result by their total. For the phrase “the river bank”, the share bank gives to a word <span class="math inline">x</span> is:</p>
+<p><span class="math display">
+\text{share of } x = \frac{e^{\text{score of } x}}{e^{\text{score of the}} + e^{\text{score of river}} + e^{\text{score of bank}}}
+</span></p>
+<p><em>In words: each word’s <span class="math inline">e^{\text{score}}</span>, as a fraction of all of them added together.</em></p>
+<p>Dividing by the total is what makes the shares add up to exactly 1. This two-move recipe has a name you’ll see everywhere: <strong>softmax</strong>. Here it is on bank’s own scores (we’ll check these numbers by hand in the next section):</p>
+<div id="cell-fig-softmax" class="cell" data-execution_count="5">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>phrase <span class="op">=</span> [<span class="st">"the"</span>, <span class="st">"river"</span>, <span class="st">"bank"</span>]</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>X <span class="op">=</span> np.array([words[w] <span class="cf">for</span> w <span class="kw">in</span> phrase])</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>scores <span class="op">=</span> X <span class="op">@</span> words[<span class="st">"bank"</span>]</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>stages <span class="op">=</span> [(<span class="st">"scores"</span>, scores, <span class="st">"</span><span class="sc">{:g}</span><span class="st">"</span>),</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>          (<span class="st">"e to the score"</span>, np.exp(scores), <span class="st">"</span><span class="sc">{:.2f}</span><span class="st">"</span>),</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>          (<span class="st">"shares (add to 1)"</span>, np.exp(scores) <span class="op">/</span> np.exp(scores).<span class="bu">sum</span>(), <span class="st">"</span><span class="sc">{:.2f}</span><span class="st">"</span>)]</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> sketch():</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">3</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">3.4</span>))</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> ax, (title, vals, fmt) <span class="kw">in</span> <span class="bu">zip</span>(axes, stages):</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        ax.bar(phrase, vals, color<span class="op">=</span>[ink[w] <span class="cf">for</span> w <span class="kw">in</span> phrase], width<span class="op">=</span><span class="fl">0.6</span>)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i, v <span class="kw">in</span> <span class="bu">enumerate</span>(vals):</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>            ax.text(i, v, fmt.<span class="bu">format</span>(v), ha<span class="op">=</span><span class="st">"center"</span>, va<span class="op">=</span><span class="st">"bottom"</span>, fontsize<span class="op">=</span><span class="dv">12</span>)</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>        ax.set_title(title, fontsize<span class="op">=</span><span class="dv">13</span>)<span class="op">;</span> ax.set_yticks([])</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>        ax.set_ylim(<span class="dv">0</span>, vals.<span class="bu">max</span>() <span class="op">*</span> <span class="fl">1.25</span>)</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    plt.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-softmax" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-softmax-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-softmax-output-1.png" width="939" height="305" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-softmax-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: Softmax on bank’s scores in “the river bank”. Left: the scores. Middle: after e to the power of each score, all positive, gaps stretched. Right: divided by their total, the shares add up to 1.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Why e, and not 2 or 10?
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Any number bigger than 1 would make scores positive and stretch the gaps. A bigger base stretches harder, so the biggest score grabs more of the attention; a base closer to 1 spreads it more evenly. So the base works like a <em>sharpness</em> knob. Using <span class="math inline">e</span> is the standard choice because it makes the maths of training tidier, and the sharpness gets tuned another way, which you’ll get to turn yourself further down.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="step-3-blend" class="level3">
+<h3 class="anchored" data-anchor-id="step-3-blend">Step 3: blend</h3>
+<p>Now bank becomes a mix of all the words, each weighted by its share:</p>
+<p><span class="math display">
+\text{new bank} = (\text{share of the}) \times \text{the} \;+\; (\text{share of river}) \times \text{river} \;+\; (\text{share of bank}) \times \text{bank}
+</span></p>
+<p><em>In words: take a share-sized piece of each word and add the pieces up.</em></p>
+<p>Multiplying a word by a share means multiplying both its numbers; adding words means adding watery to watery and money-ish to money-ish. Because the shares add up to 1, this is an <em>average</em>: just one where the words bank listens to count for more. The result is two new numbers, a new spot on the meaning map.</p>
+<p>Run all three steps for every word of “the river bank”, and the whole phrase shifts on the map:</p>
+<div id="cell-fig-before-after" class="cell" data-execution_count="6">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>phrase <span class="op">=</span> [<span class="st">"the"</span>, <span class="st">"river"</span>, <span class="st">"bank"</span>]</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>after <span class="op">=</span> {w: attend(phrase, w)[<span class="dv">1</span>] <span class="cf">for</span> w <span class="kw">in</span> phrase}</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>offsets <span class="op">=</span> {<span class="st">"the"</span>: (<span class="fl">0.1</span>, <span class="op">-</span><span class="fl">0.25</span>), <span class="st">"river"</span>: (<span class="fl">0.0</span>, <span class="fl">0.15</span>), <span class="st">"bank"</span>: (<span class="fl">0.1</span>, <span class="fl">0.1</span>)}</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co"># where each word's label goes after attention: (x, y, horizontal alignment)</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>after_labels <span class="op">=</span> {<span class="st">"the"</span>: (<span class="fl">0.95</span>, <span class="fl">0.45</span>, <span class="st">"right"</span>), <span class="st">"river"</span>: (<span class="fl">2.0</span>, <span class="fl">0.22</span>, <span class="st">"left"</span>), <span class="st">"bank"</span>: (<span class="fl">1.45</span>, <span class="fl">0.62</span>, <span class="st">"left"</span>)}</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> sketch():</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">4.8</span>))</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> ax, title <span class="kw">in</span> <span class="bu">zip</span>(axes, [<span class="st">"before attention"</span>, <span class="st">"after attention"</span>]):</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        ax.set_xlim(<span class="op">-</span><span class="fl">0.4</span>, <span class="fl">2.9</span>)<span class="op">;</span> ax.set_ylim(<span class="op">-</span><span class="fl">0.4</span>, <span class="fl">2.7</span>)<span class="op">;</span> ax.set_aspect(<span class="st">"equal"</span>)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>        ax.set_xticks([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>])<span class="op">;</span> ax.set_yticks([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>])</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>        ax.set_xlabel(<span class="st">"how watery"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"how money-ish"</span>)</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>        ax.set_title(title, fontsize<span class="op">=</span><span class="dv">15</span>)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    before_ax, after_ax <span class="op">=</span> axes</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> w <span class="kw">in</span> phrase:</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>        old, new <span class="op">=</span> words[w], after[w]</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>        dx, dy <span class="op">=</span> offsets[w]</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>        before_ax.scatter(<span class="op">*</span>old, s<span class="op">=</span><span class="dv">140</span>, color<span class="op">=</span>ink[w], zorder<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>        before_ax.text(old[<span class="dv">0</span>] <span class="op">+</span> dx, old[<span class="dv">1</span>] <span class="op">+</span> dy, w, color<span class="op">=</span>ink[w], fontsize<span class="op">=</span><span class="dv">14</span>,</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>                       ha<span class="op">=</span><span class="st">"center"</span> <span class="cf">if</span> w <span class="op">==</span> <span class="st">"river"</span> <span class="cf">else</span> <span class="st">"left"</span>)</span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>        after_ax.scatter(<span class="op">*</span>old, s<span class="op">=</span><span class="dv">140</span>, facecolors<span class="op">=</span><span class="st">"none"</span>, edgecolors<span class="op">=</span>ink[w], lw<span class="op">=</span><span class="fl">1.5</span>, zorder<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>        after_ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>new, xytext<span class="op">=</span>old,</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>                          arrowprops<span class="op">=</span><span class="bu">dict</span>(arrowstyle<span class="op">=</span><span class="st">"-|&gt;"</span>, color<span class="op">=</span>ink[w], mutation_scale<span class="op">=</span><span class="dv">16</span>,</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>                                          lw<span class="op">=</span><span class="fl">2.5</span> <span class="cf">if</span> w <span class="op">==</span> <span class="st">"bank"</span> <span class="cf">else</span> <span class="fl">1.3</span>, shrinkA<span class="op">=</span><span class="dv">6</span>, shrinkB<span class="op">=</span><span class="dv">6</span>))</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>        after_ax.scatter(<span class="op">*</span>new, s<span class="op">=</span><span class="dv">140</span>, color<span class="op">=</span>ink[w], zorder<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>        lx, ly, lha <span class="op">=</span> after_labels[w]</span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>        after_ax.text(lx, ly, <span class="ss">f"</span><span class="sc">{</span>w<span class="sc">}</span><span class="ch">\n</span><span class="ss">(</span><span class="sc">{</span>new[<span class="dv">0</span>]<span class="sc">:.2f}</span><span class="ss">, </span><span class="sc">{</span>new[<span class="dv">1</span>]<span class="sc">:.2f}</span><span class="ss">)"</span>,</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>                      color<span class="op">=</span>ink[w], fontsize<span class="op">=</span><span class="dv">11</span>, ha<span class="op">=</span>lha, va<span class="op">=</span><span class="st">"bottom"</span>)</span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>    plt.tight_layout()<span class="op">;</span> plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-before-after" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-before-after-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-before-after-output-1.png" width="938" height="477" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-before-after-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5: “the river bank” on the meaning map, before and after attention. Every word does score, share, blend at the same time. bank moves toward river: it now means the riverside. Open circles mark where the words started.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>bank has slid toward river: in this phrase it now means the riverside. The other two words moved as well, because each of them did its own score, share, blend. “the” matches nothing (all its scores are 0), so it listens to everyone equally and lands at the plain average. river barely moves; we’ll see why near the end.</p>
+<p>Score, share, blend: that’s all of it. Together the three steps are called <strong>attention</strong> (more exactly <em>self</em>-attention, because the words of a phrase are looking at each other). The next section checks bank’s new spot with a pencil, and then tries the other phrase.</p>
+</section>
+</section>
+<section id="bank-by-hand" class="level2">
+<h2 class="anchored" data-anchor-id="bank-by-hand">Bank, by hand</h2>
+<p>Here are bank’s three steps in “the river bank” again, this time with every number written out. All you need is a pencil, plus a calculator for <span class="math inline">e^2</span>. Each row is one word that bank looks at; bank’s own numbers are (1, 1).</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>bank looks at</th>
+<th style="text-align: center;">its numbers</th>
+<th style="text-align: center;">1. score</th>
+<th style="text-align: center;"><span class="math inline">e^{\text{score}}</span></th>
+<th style="text-align: center;">2. share</th>
+<th style="text-align: center;">3. share × its numbers</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>the</td>
+<td style="text-align: center;">(0, 0)</td>
+<td style="text-align: center;">1×0 + 1×0 = <strong>0</strong></td>
+<td style="text-align: center;">1.00</td>
+<td style="text-align: center;">1.00 ÷ 15.78 = <strong>0.06</strong></td>
+<td style="text-align: center;">(0, 0)</td>
+</tr>
+<tr class="even">
+<td>river</td>
+<td style="text-align: center;">(2, 0)</td>
+<td style="text-align: center;">1×2 + 1×0 = <strong>2</strong></td>
+<td style="text-align: center;">7.39</td>
+<td style="text-align: center;">7.39 ÷ 15.78 = <strong>0.47</strong></td>
+<td style="text-align: center;">(0.94, 0)</td>
+</tr>
+<tr class="odd">
+<td>bank</td>
+<td style="text-align: center;">(1, 1)</td>
+<td style="text-align: center;">1×1 + 1×1 = <strong>2</strong></td>
+<td style="text-align: center;">7.39</td>
+<td style="text-align: center;">7.39 ÷ 15.78 = <strong>0.47</strong></td>
+<td style="text-align: center;">(0.47, 0.47)</td>
+</tr>
+<tr class="even">
+<td><strong>total</strong></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"><strong>15.78</strong></td>
+<td style="text-align: center;"><strong>1.00</strong></td>
+<td style="text-align: center;"><strong>(1.41, 0.47)</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Adding the last column, watery to watery and money-ish to money-ish, gives bank’s new spot: about <strong>(1.41, 0.47)</strong>. It started at (1, 1), so it became more watery and less money-ish. That’s the riverside bank. (Without rounding the shares along the way, the computer gets 1.405, shown as 1.40 in the figures. The difference is just rounding.)</p>
+<p>Now the other phrase, “the bank loan”. bank’s scores are 0 for “the”, 2 for itself, and 1×0 + 1×2 = 2 for “loan”: <strong>the same three scores</strong>, so the same shares, 0.06, 0.47 and 0.47. What changes is what gets blended. loan’s numbers are (0, 2) instead of river’s (2, 0):</p>
+<p><span class="math display">
+0.06 \times (0, 0) + 0.47 \times (1, 1) + 0.47 \times (0, 2) = (0.47,\ 1.41)
+</span></p>
+<p><em>In words: a pinch of “the”, about half of bank itself, about half of “loan”.</em></p>
+<p>This time bank becomes more money-ish and less watery. That’s the bank that lends.</p>
+<div id="cell-fig-bank-moves" class="cell" data-execution_count="7">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>moves <span class="op">=</span> {<span class="st">"the river bank"</span>: attend([<span class="st">"the"</span>, <span class="st">"river"</span>, <span class="st">"bank"</span>], <span class="st">"bank"</span>),</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>         <span class="st">"the bank loan"</span>: attend([<span class="st">"the"</span>, <span class="st">"bank"</span>, <span class="st">"loan"</span>], <span class="st">"bank"</span>)}</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> sketch():</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">5.8</span>, <span class="fl">5.2</span>))</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    ax.set_xlim(<span class="op">-</span><span class="fl">0.4</span>, <span class="fl">2.7</span>)<span class="op">;</span> ax.set_ylim(<span class="op">-</span><span class="fl">0.4</span>, <span class="fl">2.7</span>)<span class="op">;</span> ax.set_aspect(<span class="st">"equal"</span>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    ax.set_xticks([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>])<span class="op">;</span> ax.set_yticks([<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>])</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    ax.set_xlabel(<span class="st">"how watery"</span>)<span class="op">;</span> ax.set_ylabel(<span class="st">"how money-ish"</span>)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> w <span class="kw">in</span> (<span class="st">"the"</span>, <span class="st">"river"</span>, <span class="st">"loan"</span>):</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>        ax.scatter(<span class="op">*</span>words[w], s<span class="op">=</span><span class="dv">140</span>, color<span class="op">=</span>ink[w], zorder<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">0.12</span>, <span class="op">-</span><span class="fl">0.25</span>, <span class="st">"the"</span>, color<span class="op">=</span>ink[<span class="st">"the"</span>], fontsize<span class="op">=</span><span class="dv">14</span>)</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">2.0</span>, <span class="fl">0.15</span>, <span class="st">"river"</span>, color<span class="op">=</span>ink[<span class="st">"river"</span>], fontsize<span class="op">=</span><span class="dv">14</span>, ha<span class="op">=</span><span class="st">"center"</span>)</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">0.15</span>, <span class="fl">2.0</span>, <span class="st">"loan"</span>, color<span class="op">=</span>ink[<span class="st">"loan"</span>], fontsize<span class="op">=</span><span class="dv">14</span>, va<span class="op">=</span><span class="st">"center"</span>)</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    ax.scatter(<span class="op">*</span>words[<span class="st">"bank"</span>], s<span class="op">=</span><span class="dv">140</span>, facecolors<span class="op">=</span><span class="st">"none"</span>, edgecolors<span class="op">=</span>ink[<span class="st">"bank"</span>], lw<span class="op">=</span><span class="fl">1.8</span>, zorder<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    ax.text(<span class="fl">1.1</span>, <span class="fl">1.1</span>, <span class="st">"bank</span><span class="ch">\n</span><span class="st">at the start"</span>, color<span class="op">=</span>ink[<span class="st">"bank"</span>], fontsize<span class="op">=</span><span class="dv">11</span>)</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>    label_at <span class="op">=</span> {<span class="st">"the river bank"</span>: (<span class="fl">1.5</span>, <span class="fl">0.6</span>, <span class="st">"left"</span>), <span class="st">"the bank loan"</span>: (<span class="fl">0.6</span>, <span class="fl">1.5</span>, <span class="st">"right"</span>)}</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> phrase_name, (sh, new) <span class="kw">in</span> moves.items():</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>        ax.annotate(<span class="st">""</span>, xy<span class="op">=</span>new, xytext<span class="op">=</span>words[<span class="st">"bank"</span>],</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>                    arrowprops<span class="op">=</span><span class="bu">dict</span>(arrowstyle<span class="op">=</span><span class="st">"-|&gt;"</span>, lw<span class="op">=</span><span class="fl">2.5</span>, color<span class="op">=</span>ink[<span class="st">"bank"</span>],</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>                                    mutation_scale<span class="op">=</span><span class="dv">18</span>, shrinkA<span class="op">=</span><span class="dv">7</span>, shrinkB<span class="op">=</span><span class="dv">7</span>))</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>        ax.scatter(<span class="op">*</span>new, s<span class="op">=</span><span class="dv">140</span>, color<span class="op">=</span>ink[<span class="st">"bank"</span>], zorder<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>        x, y, ha <span class="op">=</span> label_at[phrase_name]</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>        ax.text(x, y, <span class="ss">f"in </span><span class="ch">\"</span><span class="sc">{</span>phrase_name<span class="sc">}</span><span class="ch">\"\n</span><span class="ss">(</span><span class="sc">{</span>new[<span class="dv">0</span>]<span class="sc">:.2f}</span><span class="ss">, </span><span class="sc">{</span>new[<span class="dv">1</span>]<span class="sc">:.2f}</span><span class="ss">)"</span>,</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a>                color<span class="op">=</span>ink[<span class="st">"bank"</span>], fontsize<span class="op">=</span><span class="dv">11</span>, ha<span class="op">=</span>ha, va<span class="op">=</span><span class="st">"bottom"</span>)</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-bank-moves" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-bank-moves-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-bank-moves-output-1.png" width="456" height="464" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-bank-moves-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6: The answer to the question from the start. The same word, the same rule, even the same shares: bank moves toward the water in “the river bank” and toward money in “the bank loan”. The open circle is where bank started.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>So that’s the answer to the question from the start. bank’s numbers were the same in both phrases, and so was the rule. Even the shares came out the same. The neighbours alone pulled it to the water side in one phrase and the money side in the other.</p>
+<p>We picked friendly numbers, though: one helpful neighbour, sitting right on an edge of the map. What happens if the neighbour sits somewhere else, or if bank gets pickier about whom it listens to?</p>
+</section>
+<section id="move-the-neighbour" class="level2">
+<h2 class="anchored" data-anchor-id="move-the-neighbour">Move the neighbour</h2>
+<p>Now you choose the neighbour. The phrase is “the ___ bank”, and the first two sliders put the missing word anywhere on the meaning map. The third slider, <strong>sharpness</strong>, multiplies every score before the <span class="math inline">e^{\text{score}}</span> step. At 1 you get exactly the steps from before; higher makes bank pickier about whom it listens to, lower makes it listen to everyone more evenly.</p>
+<div id="cell-playground-data" class="cell" data-execution_count="8">
+<details class="code-fold">
+<summary>Pass the words’ numbers and colours to the playground</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>ojs_define(words_js<span class="op">=</span>{w: v.tolist() <span class="cf">for</span> w, v <span class="kw">in</span> words.items()}, ink_js<span class="op">=</span>ink)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="playground-data" class="cell-output cell-output-display">
+<script type="ojs-define">{"contents": [{"name": "words_js", "value": {"the": [0.0, 0.0], "river": [2.0, 0.0], "loan": [0.0, 2.0], "bank": [1.0, 1.0]}}, {"name": "ink_js", "value": {"the": "#868e96", "river": "#1971c2", "loan": "#2f9e44", "bank": "#f08c00"}}]}</script>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb10" data-startfrom="452" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 451;"><span id="cb10-452"><a href="#cb10-452" aria-hidden="true" tabindex="-1"></a>viewof knobs <span class="op">=</span> Inputs<span class="op">.</span><span class="fu">form</span>({</span>
+<span id="cb10-453"><a href="#cb10-453" aria-hidden="true" tabindex="-1"></a>  <span class="dt">nx</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="fl">2.5</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">2</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.1</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"neighbour: how watery"</span>})<span class="op">,</span></span>
+<span id="cb10-454"><a href="#cb10-454" aria-hidden="true" tabindex="-1"></a>  <span class="dt">ny</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="fl">2.5</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">0</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.1</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"neighbour: how money-ish"</span>})<span class="op">,</span></span>
+<span id="cb10-455"><a href="#cb10-455" aria-hidden="true" tabindex="-1"></a>  <span class="dt">k</span><span class="op">:</span> Inputs<span class="op">.</span><span class="fu">range</span>([<span class="dv">0</span><span class="op">,</span> <span class="dv">3</span>]<span class="op">,</span> {<span class="dt">value</span><span class="op">:</span> <span class="dv">1</span><span class="op">,</span> <span class="dt">step</span><span class="op">:</span> <span class="fl">0.1</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"sharpness"</span>})</span>
+<span id="cb10-456"><a href="#cb10-456" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb11" data-startfrom="463" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 462;"><span id="cb11-463"><a href="#cb11-463" aria-hidden="true" tabindex="-1"></a>{</span>
+<span id="cb11-464"><a href="#cb11-464" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> r <span class="op">=</span> <span class="fu">attendJS</span>([knobs<span class="op">.</span><span class="at">nx</span><span class="op">,</span> knobs<span class="op">.</span><span class="at">ny</span>]<span class="op">,</span> knobs<span class="op">.</span><span class="at">k</span>)<span class="op">;</span></span>
+<span id="cb11-465"><a href="#cb11-465" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> box <span class="op">=</span> <span class="fu">html</span><span class="vs">`&lt;div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end"&gt;&lt;/div&gt;`</span><span class="op">;</span></span>
+<span id="cb11-466"><a href="#cb11-466" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> left <span class="op">=</span> <span class="fu">html</span><span class="vs">`&lt;div style="width: 350px"&gt;</span><span class="sc">${</span><span class="fu">legend</span>()<span class="sc">}</span><span class="vs">&lt;/div&gt;`</span><span class="op">;</span></span>
+<span id="cb11-467"><a href="#cb11-467" aria-hidden="true" tabindex="-1"></a>  left<span class="op">.</span><span class="fu">append</span>(<span class="fu">sketchify</span>(<span class="fu">mapChart</span>(r)))<span class="op">;</span></span>
+<span id="cb11-468"><a href="#cb11-468" aria-hidden="true" tabindex="-1"></a>  box<span class="op">.</span><span class="fu">append</span>(left<span class="op">,</span> <span class="fu">sketchify</span>(<span class="fu">shareChart</span>(r)))<span class="op">;</span></span>
+<span id="cb11-469"><a href="#cb11-469" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> box<span class="op">;</span></span>
+<span id="cb11-470"><a href="#cb11-470" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="fig-playground" class="cell-output cell-output-display quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-playground-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div id="ojs-cell-2" data-nodetype="expression">
+
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-playground-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7: Attention on “the ___ bank”. Left: the meaning map, with bank’s starting spot and where it lands. The faint circles mark river and loan from earlier. Right: how much bank listens to each word.
+</figcaption>
+</figure>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb12" data-startfrom="475" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 474;"><span id="cb12-475"><a href="#cb12-475" aria-hidden="true" tabindex="-1"></a><span class="fu">md</span><span class="vs">`</span><span class="sc">${</span><span class="fu">neighbourNote</span>(<span class="fu">attendJS</span>([knobs<span class="op">.</span><span class="at">nx</span><span class="op">,</span> knobs<span class="op">.</span><span class="at">ny</span>]<span class="op">,</span> knobs<span class="op">.</span><span class="at">k</span>)<span class="op">,</span> knobs<span class="op">.</span><span class="at">k</span>)<span class="sc">}</span><span class="vs">`</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>Things to try:</p>
+<ul>
+<li><strong>Move the neighbour to (0, 2).</strong> That’s “loan”: bank slides to the money side.</li>
+<li><strong>Slide sharpness to 0.</strong> Every score becomes 0, so each word gets a third, whatever it means: a plain average.</li>
+<li><strong>Move the neighbour to (2.5, 1), then turn sharpness up to 3.</strong> The best match takes nearly all of bank’s attention, and bank becomes almost a copy of it.</li>
+<li><strong>Move the neighbour to (−1, −1),</strong> the opposite of bank. It gets almost no attention, and bank barely moves. Notice that it never moves <em>away</em> from a word: the blend always lands somewhere between the words.</li>
+</ul>
+<div class="cell">
+<details class="code-fold hidden">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb13" data-startfrom="493" data-source-offset="-31"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 492;"><span id="cb13-493"><a href="#cb13-493" aria-hidden="true" tabindex="-1"></a>font <span class="op">=</span> <span class="st">"'Humor Sans', 'Comic Neue', 'Comic Sans MS', cursive"</span></span>
+<span id="cb13-494"><a href="#cb13-494" aria-hidden="true" tabindex="-1"></a>pens <span class="op">=</span> ({<span class="dt">ink</span><span class="op">:</span> <span class="st">"#1e1e1e"</span><span class="op">,</span> <span class="dt">grey</span><span class="op">:</span> <span class="st">"#ced4da"</span>})</span>
+<span id="cb13-495"><a href="#cb13-495" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-496"><a href="#cb13-496" aria-hidden="true" tabindex="-1"></a><span class="co">// Score, share, blend for bank in "the &lt;neighbour&gt; bank", with scores multiplied by k.</span></span>
+<span id="cb13-497"><a href="#cb13-497" aria-hidden="true" tabindex="-1"></a>attendJS <span class="op">=</span> (neighbour<span class="op">,</span> k) <span class="kw">=&gt;</span> {</span>
+<span id="cb13-498"><a href="#cb13-498" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> bank <span class="op">=</span> words_js<span class="op">.</span><span class="at">bank</span><span class="op">;</span></span>
+<span id="cb13-499"><a href="#cb13-499" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> names <span class="op">=</span> [<span class="st">"the"</span><span class="op">,</span> <span class="st">"neighbour"</span><span class="op">,</span> <span class="st">"bank"</span>]<span class="op">;</span></span>
+<span id="cb13-500"><a href="#cb13-500" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> nums <span class="op">=</span> [words_js<span class="op">.</span><span class="at">the</span><span class="op">,</span> neighbour<span class="op">,</span> bank]<span class="op">;</span></span>
+<span id="cb13-501"><a href="#cb13-501" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> raw <span class="op">=</span> nums<span class="op">.</span><span class="fu">map</span>(v <span class="kw">=&gt;</span> v[<span class="dv">0</span>] <span class="op">*</span> bank[<span class="dv">0</span>] <span class="op">+</span> v[<span class="dv">1</span>] <span class="op">*</span> bank[<span class="dv">1</span>])<span class="op">;</span></span>
+<span id="cb13-502"><a href="#cb13-502" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> exps <span class="op">=</span> raw<span class="op">.</span><span class="fu">map</span>(s <span class="kw">=&gt;</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">exp</span>(k <span class="op">*</span> s))<span class="op">;</span></span>
+<span id="cb13-503"><a href="#cb13-503" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> total <span class="op">=</span> exps<span class="op">.</span><span class="fu">reduce</span>((a<span class="op">,</span> b) <span class="kw">=&gt;</span> a <span class="op">+</span> b<span class="op">,</span> <span class="dv">0</span>)<span class="op">;</span></span>
+<span id="cb13-504"><a href="#cb13-504" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> shares <span class="op">=</span> exps<span class="op">.</span><span class="fu">map</span>(e <span class="kw">=&gt;</span> e <span class="op">/</span> total)<span class="op">;</span></span>
+<span id="cb13-505"><a href="#cb13-505" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> blend <span class="op">=</span> [<span class="dv">0</span><span class="op">,</span> <span class="dv">1</span>]<span class="op">.</span><span class="fu">map</span>(j <span class="kw">=&gt;</span> shares<span class="op">.</span><span class="fu">reduce</span>((a<span class="op">,</span> s<span class="op">,</span> i) <span class="kw">=&gt;</span> a <span class="op">+</span> s <span class="op">*</span> nums[i][j]<span class="op">,</span> <span class="dv">0</span>))<span class="op">;</span></span>
+<span id="cb13-506"><a href="#cb13-506" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> {names<span class="op">,</span> nums<span class="op">,</span> raw<span class="op">,</span> shares<span class="op">,</span> blend<span class="op">,</span> bank}<span class="op">;</span></span>
+<span id="cb13-507"><a href="#cb13-507" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-508"><a href="#cb13-508" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-509"><a href="#cb13-509" aria-hidden="true" tabindex="-1"></a>mapChart <span class="op">=</span> (r) <span class="kw">=&gt;</span> {</span>
+<span id="cb13-510"><a href="#cb13-510" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> lim <span class="op">=</span> [<span class="op">-</span><span class="fl">1.3</span><span class="op">,</span> <span class="fl">2.8</span>]<span class="op">;</span></span>
+<span id="cb13-511"><a href="#cb13-511" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> [nb<span class="op">,</span> bank<span class="op">,</span> nbr] <span class="op">=</span> [r<span class="op">.</span><span class="at">blend</span><span class="op">,</span> r<span class="op">.</span><span class="at">bank</span><span class="op">,</span> r<span class="op">.</span><span class="at">nums</span>[<span class="dv">1</span>]]<span class="op">;</span></span>
+<span id="cb13-512"><a href="#cb13-512" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb13-513"><a href="#cb13-513" aria-hidden="true" tabindex="-1"></a>    <span class="dt">width</span><span class="op">:</span> <span class="dv">350</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">350</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">45</span><span class="op">,</span> <span class="dt">marginBottom</span><span class="op">:</span> <span class="dv">45</span><span class="op">,</span> <span class="dt">marginTop</span><span class="op">:</span> <span class="dv">25</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">15</span><span class="op">,</span></span>
+<span id="cb13-514"><a href="#cb13-514" aria-hidden="true" tabindex="-1"></a>    <span class="dt">style</span><span class="op">:</span> {<span class="dt">fontFamily</span><span class="op">:</span> font<span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="st">"14px"</span><span class="op">,</span> <span class="dt">background</span><span class="op">:</span> <span class="st">"white"</span>}<span class="op">,</span></span>
+<span id="cb13-515"><a href="#cb13-515" aria-hidden="true" tabindex="-1"></a>    <span class="dt">x</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> lim<span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span>]<span class="op">,</span> <span class="dt">tickFormat</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="sc">}</span><span class="vs">`</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"how watery"</span><span class="op">,</span> <span class="dt">labelAnchor</span><span class="op">:</span> <span class="st">"center"</span><span class="op">,</span> <span class="dt">labelArrow</span><span class="op">:</span> <span class="st">"none"</span>}<span class="op">,</span></span>
+<span id="cb13-516"><a href="#cb13-516" aria-hidden="true" tabindex="-1"></a>    <span class="dt">y</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> lim<span class="op">,</span> <span class="dt">ticks</span><span class="op">:</span> [<span class="op">-</span><span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">2</span>]<span class="op">,</span> <span class="dt">tickFormat</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span>d<span class="sc">}</span><span class="vs">`</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="st">"how money-ish"</span><span class="op">,</span> <span class="dt">labelArrow</span><span class="op">:</span> <span class="st">"none"</span>}<span class="op">,</span></span>
+<span id="cb13-517"><a href="#cb13-517" aria-hidden="true" tabindex="-1"></a>    <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb13-518"><a href="#cb13-518" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleY</span>([lim[<span class="dv">0</span>]]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">ink</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb13-519"><a href="#cb13-519" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleX</span>([lim[<span class="dv">0</span>]]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">ink</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb13-520"><a href="#cb13-520" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleX</span>([<span class="dv">0</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">grey</span>})<span class="op">,</span> Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="dv">0</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">grey</span>})<span class="op">,</span></span>
+<span id="cb13-521"><a href="#cb13-521" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">dot</span>([words_js<span class="op">.</span><span class="at">river</span><span class="op">,</span> words_js<span class="op">.</span><span class="at">loan</span>]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">7</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">grey</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">1.5</span>})<span class="op">,</span></span>
+<span id="cb13-522"><a href="#cb13-522" aria-hidden="true" tabindex="-1"></a>      <span class="co">// Landmark names, hidden when the neighbour sits on top of them.</span></span>
+<span id="cb13-523"><a href="#cb13-523" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">text</span>([[<span class="st">"river"</span><span class="op">,</span> <span class="op">...</span>words_js<span class="op">.</span><span class="at">river</span>]<span class="op">,</span> [<span class="st">"loan"</span><span class="op">,</span> <span class="op">...</span>words_js<span class="op">.</span><span class="at">loan</span>]]</span>
+<span id="cb13-524"><a href="#cb13-524" aria-hidden="true" tabindex="-1"></a>                  <span class="op">.</span><span class="fu">filter</span>(d <span class="kw">=&gt;</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">hypot</span>(d[<span class="dv">1</span>] <span class="op">-</span> nbr[<span class="dv">0</span>]<span class="op">,</span> d[<span class="dv">2</span>] <span class="op">-</span> nbr[<span class="dv">1</span>]) <span class="op">&gt;</span> <span class="fl">0.4</span>)<span class="op">,</span></span>
+<span id="cb13-525"><a href="#cb13-525" aria-hidden="true" tabindex="-1"></a>                {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">2</span>]<span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="dv">18</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> <span class="st">"#adb5bd"</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">12</span>})<span class="op">,</span></span>
+<span id="cb13-526"><a href="#cb13-526" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">dot</span>([words_js<span class="op">.</span><span class="at">the</span>]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">7</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> ink_js<span class="op">.</span><span class="at">the</span>})<span class="op">,</span></span>
+<span id="cb13-527"><a href="#cb13-527" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">dot</span>([nbr]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">7</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> ink_js<span class="op">.</span><span class="at">river</span>})<span class="op">,</span></span>
+<span id="cb13-528"><a href="#cb13-528" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">dot</span>([bank]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">7</span><span class="op">,</span> <span class="dt">stroke</span><span class="op">:</span> ink_js<span class="op">.</span><span class="at">bank</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb13-529"><a href="#cb13-529" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">arrow</span>([[<span class="op">...</span>bank<span class="op">,</span> <span class="op">...</span>nb]]<span class="op">,</span> {<span class="dt">x1</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y1</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">x2</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">2</span>]<span class="op">,</span> <span class="dt">y2</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">3</span>]<span class="op">,</span></span>
+<span id="cb13-530"><a href="#cb13-530" aria-hidden="true" tabindex="-1"></a>                 <span class="dt">stroke</span><span class="op">:</span> ink_js<span class="op">.</span><span class="at">bank</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="fl">2.5</span><span class="op">,</span> <span class="dt">inset</span><span class="op">:</span> <span class="dv">8</span>})<span class="op">,</span></span>
+<span id="cb13-531"><a href="#cb13-531" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">dot</span>([nb]<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">0</span>]<span class="op">,</span> <span class="dt">y</span><span class="op">:</span> d <span class="kw">=&gt;</span> d[<span class="dv">1</span>]<span class="op">,</span> <span class="dt">r</span><span class="op">:</span> <span class="dv">7</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> ink_js<span class="op">.</span><span class="at">bank</span>})</span>
+<span id="cb13-532"><a href="#cb13-532" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb13-533"><a href="#cb13-533" aria-hidden="true" tabindex="-1"></a>  })<span class="op">;</span></span>
+<span id="cb13-534"><a href="#cb13-534" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-535"><a href="#cb13-535" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-536"><a href="#cb13-536" aria-hidden="true" tabindex="-1"></a><span class="co">// Which dot is which, above the map (labels on the map itself would collide as things move).</span></span>
+<span id="cb13-537"><a href="#cb13-537" aria-hidden="true" tabindex="-1"></a>legend <span class="op">=</span> () <span class="kw">=&gt;</span> {</span>
+<span id="cb13-538"><a href="#cb13-538" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> item <span class="op">=</span> (mark<span class="op">,</span> colour<span class="op">,</span> text) <span class="kw">=&gt;</span> <span class="vs">`&lt;span style="margin-right: 14px; white-space: nowrap"&gt;&lt;span style="color: </span><span class="sc">${</span>colour<span class="sc">}</span><span class="vs">; font-size: 18px"&gt;</span><span class="sc">${</span>mark<span class="sc">}</span><span class="vs">&lt;/span&gt; </span><span class="sc">${</span>text<span class="sc">}</span><span class="vs">&lt;/span&gt;`</span><span class="op">;</span></span>
+<span id="cb13-539"><a href="#cb13-539" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="fu">html</span><span class="vs">`&lt;div style="font-family: </span><span class="sc">${</span>font<span class="sc">}</span><span class="vs">; font-size: 14px; margin-left: 45px; line-height: 1.6"&gt;</span><span class="sc">${</span>[</span>
+<span id="cb13-540"><a href="#cb13-540" aria-hidden="true" tabindex="-1"></a>    <span class="fu">item</span>(<span class="st">"●"</span><span class="op">,</span> ink_js<span class="op">.</span><span class="at">the</span><span class="op">,</span> <span class="st">"the"</span>)<span class="op">,</span> <span class="fu">item</span>(<span class="st">"●"</span><span class="op">,</span> ink_js<span class="op">.</span><span class="at">river</span><span class="op">,</span> <span class="st">"neighbour"</span>)<span class="op">,</span></span>
+<span id="cb13-541"><a href="#cb13-541" aria-hidden="true" tabindex="-1"></a>    <span class="fu">item</span>(<span class="st">"○"</span><span class="op">,</span> ink_js<span class="op">.</span><span class="at">bank</span><span class="op">,</span> <span class="st">"bank at the start"</span>)<span class="op">,</span> <span class="fu">item</span>(<span class="st">"●"</span><span class="op">,</span> ink_js<span class="op">.</span><span class="at">bank</span><span class="op">,</span> <span class="st">"new bank"</span>)]<span class="op">.</span><span class="fu">join</span>(<span class="st">""</span>)<span class="sc">}</span><span class="vs">&lt;/div&gt;`</span><span class="op">;</span></span>
+<span id="cb13-542"><a href="#cb13-542" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-543"><a href="#cb13-543" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-544"><a href="#cb13-544" aria-hidden="true" tabindex="-1"></a>shareChart <span class="op">=</span> (r) <span class="kw">=&gt;</span> {</span>
+<span id="cb13-545"><a href="#cb13-545" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> colour <span class="op">=</span> {<span class="dt">the</span><span class="op">:</span> ink_js<span class="op">.</span><span class="at">the</span><span class="op">,</span> <span class="dt">neighbour</span><span class="op">:</span> ink_js<span class="op">.</span><span class="at">river</span><span class="op">,</span> <span class="dt">bank</span><span class="op">:</span> ink_js<span class="op">.</span><span class="at">bank</span>}<span class="op">;</span></span>
+<span id="cb13-546"><a href="#cb13-546" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> data <span class="op">=</span> r<span class="op">.</span><span class="at">names</span><span class="op">.</span><span class="fu">map</span>((n<span class="op">,</span> i) <span class="kw">=&gt;</span> ({<span class="dt">word</span><span class="op">:</span> n<span class="op">,</span> <span class="dt">share</span><span class="op">:</span> r<span class="op">.</span><span class="at">shares</span>[i]}))<span class="op">;</span></span>
+<span id="cb13-547"><a href="#cb13-547" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> Plot<span class="op">.</span><span class="fu">plot</span>({</span>
+<span id="cb13-548"><a href="#cb13-548" aria-hidden="true" tabindex="-1"></a>    <span class="dt">width</span><span class="op">:</span> <span class="dv">250</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">350</span><span class="op">,</span> <span class="dt">marginLeft</span><span class="op">:</span> <span class="dv">10</span><span class="op">,</span> <span class="dt">marginBottom</span><span class="op">:</span> <span class="dv">45</span><span class="op">,</span> <span class="dt">marginTop</span><span class="op">:</span> <span class="dv">40</span><span class="op">,</span> <span class="dt">marginRight</span><span class="op">:</span> <span class="dv">10</span><span class="op">,</span></span>
+<span id="cb13-549"><a href="#cb13-549" aria-hidden="true" tabindex="-1"></a>    <span class="dt">style</span><span class="op">:</span> {<span class="dt">fontFamily</span><span class="op">:</span> font<span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="st">"14px"</span><span class="op">,</span> <span class="dt">background</span><span class="op">:</span> <span class="st">"white"</span>}<span class="op">,</span></span>
+<span id="cb13-550"><a href="#cb13-550" aria-hidden="true" tabindex="-1"></a>    <span class="dt">x</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> r<span class="op">.</span><span class="at">names</span><span class="op">,</span> <span class="dt">label</span><span class="op">:</span> <span class="kw">null</span><span class="op">,</span> <span class="dt">padding</span><span class="op">:</span> <span class="fl">0.3</span>}<span class="op">,</span></span>
+<span id="cb13-551"><a href="#cb13-551" aria-hidden="true" tabindex="-1"></a>    <span class="dt">y</span><span class="op">:</span> {<span class="dt">domain</span><span class="op">:</span> [<span class="dv">0</span><span class="op">,</span> <span class="fl">1.08</span>]<span class="op">,</span> <span class="dt">axis</span><span class="op">:</span> <span class="kw">null</span>}<span class="op">,</span></span>
+<span id="cb13-552"><a href="#cb13-552" aria-hidden="true" tabindex="-1"></a>    <span class="dt">marks</span><span class="op">:</span> [</span>
+<span id="cb13-553"><a href="#cb13-553" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">barY</span>(data<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"word"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"share"</span><span class="op">,</span> <span class="dt">fill</span><span class="op">:</span> d <span class="kw">=&gt;</span> colour[d<span class="op">.</span><span class="at">word</span>]})<span class="op">,</span></span>
+<span id="cb13-554"><a href="#cb13-554" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">ruleY</span>([<span class="dv">0</span>]<span class="op">,</span> {<span class="dt">stroke</span><span class="op">:</span> pens<span class="op">.</span><span class="at">ink</span><span class="op">,</span> <span class="dt">strokeWidth</span><span class="op">:</span> <span class="dv">2</span>})<span class="op">,</span></span>
+<span id="cb13-555"><a href="#cb13-555" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">text</span>(data<span class="op">,</span> {<span class="dt">x</span><span class="op">:</span> <span class="st">"word"</span><span class="op">,</span> <span class="dt">y</span><span class="op">:</span> <span class="st">"share"</span><span class="op">,</span> <span class="dt">text</span><span class="op">:</span> d <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span><span class="bu">Math</span><span class="op">.</span><span class="fu">round</span>(d<span class="op">.</span><span class="at">share</span> <span class="op">*</span> <span class="dv">100</span>)<span class="sc">}</span><span class="vs">%`</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="op">-</span><span class="dv">10</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">15</span>})<span class="op">,</span></span>
+<span id="cb13-556"><a href="#cb13-556" aria-hidden="true" tabindex="-1"></a>      Plot<span class="op">.</span><span class="fu">text</span>([<span class="st">"how much bank listens"</span>]<span class="op">,</span> {<span class="dt">frameAnchor</span><span class="op">:</span> <span class="st">"top"</span><span class="op">,</span> <span class="dt">dy</span><span class="op">:</span> <span class="op">-</span><span class="dv">20</span><span class="op">,</span> <span class="dt">fontSize</span><span class="op">:</span> <span class="dv">14</span>})</span>
+<span id="cb13-557"><a href="#cb13-557" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb13-558"><a href="#cb13-558" aria-hidden="true" tabindex="-1"></a>  })<span class="op">;</span></span>
+<span id="cb13-559"><a href="#cb13-559" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-560"><a href="#cb13-560" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-561"><a href="#cb13-561" aria-hidden="true" tabindex="-1"></a><span class="co">// The one-line note under the playground.</span></span>
+<span id="cb13-562"><a href="#cb13-562" aria-hidden="true" tabindex="-1"></a>neighbourNote <span class="op">=</span> (r<span class="op">,</span> k) <span class="kw">=&gt;</span> {</span>
+<span id="cb13-563"><a href="#cb13-563" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> pct <span class="op">=</span> v <span class="kw">=&gt;</span> <span class="vs">`</span><span class="sc">${</span><span class="bu">Math</span><span class="op">.</span><span class="fu">round</span>(v <span class="op">*</span> <span class="dv">100</span>)<span class="sc">}</span><span class="vs">%`</span><span class="op">;</span></span>
+<span id="cb13-564"><a href="#cb13-564" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> f <span class="op">=</span> v <span class="kw">=&gt;</span> v<span class="op">.</span><span class="fu">toFixed</span>(<span class="dv">2</span>)<span class="op">;</span></span>
+<span id="cb13-565"><a href="#cb13-565" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> [nb<span class="op">,</span> bank] <span class="op">=</span> [r<span class="op">.</span><span class="at">blend</span><span class="op">,</span> r<span class="op">.</span><span class="at">bank</span>]<span class="op">;</span></span>
+<span id="cb13-566"><a href="#cb13-566" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> lands <span class="op">=</span> <span class="vs">`(</span><span class="sc">${</span><span class="fu">f</span>(nb[<span class="dv">0</span>])<span class="sc">}</span><span class="vs">, </span><span class="sc">${</span><span class="fu">f</span>(nb[<span class="dv">1</span>])<span class="sc">}</span><span class="vs">)`</span><span class="op">;</span></span>
+<span id="cb13-567"><a href="#cb13-567" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (k <span class="op">===</span> <span class="dv">0</span>)</span>
+<span id="cb13-568"><a href="#cb13-568" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="vs">`With **sharpness 0** every score becomes 0, so bank listens to all three words equally (**33%** each) and lands at their plain average, **</span><span class="sc">${</span>lands<span class="sc">}</span><span class="vs">**, whatever the words mean.`</span><span class="op">;</span></span>
+<span id="cb13-569"><a href="#cb13-569" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> top <span class="op">=</span> r<span class="op">.</span><span class="at">shares</span><span class="op">.</span><span class="fu">indexOf</span>(<span class="bu">Math</span><span class="op">.</span><span class="fu">max</span>(<span class="op">...</span>r<span class="op">.</span><span class="at">shares</span>))<span class="op">;</span></span>
+<span id="cb13-570"><a href="#cb13-570" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (r<span class="op">.</span><span class="at">shares</span>[top] <span class="op">&gt;=</span> <span class="fl">0.9</span>) {</span>
+<span id="cb13-571"><a href="#cb13-571" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> who <span class="op">=</span> [<span class="st">"“the”"</span><span class="op">,</span> <span class="st">"the neighbour"</span><span class="op">,</span> <span class="st">"itself"</span>][top]<span class="op">;</span></span>
+<span id="cb13-572"><a href="#cb13-572" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="vs">`bank gives **</span><span class="sc">${</span><span class="fu">pct</span>(r<span class="op">.</span><span class="at">shares</span>[top])<span class="sc">}</span><span class="vs">** of its attention to </span><span class="sc">${</span>who<span class="sc">}</span><span class="vs">, so the blend is almost a copy of it: bank lands at **</span><span class="sc">${</span>lands<span class="sc">}</span><span class="vs">**.`</span><span class="op">;</span></span>
+<span id="cb13-573"><a href="#cb13-573" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb13-574"><a href="#cb13-574" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (r<span class="op">.</span><span class="at">raw</span>[<span class="dv">1</span>] <span class="op">&lt;</span> <span class="dv">0</span>)</span>
+<span id="cb13-575"><a href="#cb13-575" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="vs">`The neighbour points away from bank (score </span><span class="sc">${</span><span class="fu">f</span>(r<span class="op">.</span><span class="at">raw</span>[<span class="dv">1</span>])<span class="op">.</span><span class="fu">replace</span>(<span class="st">"-"</span><span class="op">,</span> <span class="st">"−"</span>)<span class="sc">}</span><span class="vs"> before sharpening), so it gets only **</span><span class="sc">${</span><span class="fu">pct</span>(r<span class="op">.</span><span class="at">shares</span>[<span class="dv">1</span>])<span class="sc">}</span><span class="vs">** of the attention. bank lands at **</span><span class="sc">${</span>lands<span class="sc">}</span><span class="vs">**: it never moves away from a word, only toward the ones it listens to.`</span><span class="op">;</span></span>
+<span id="cb13-576"><a href="#cb13-576" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> moves <span class="op">=</span> []<span class="op">;</span></span>
+<span id="cb13-577"><a href="#cb13-577" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> dx <span class="op">=</span> nb[<span class="dv">0</span>] <span class="op">-</span> bank[<span class="dv">0</span>]<span class="op">,</span> dy <span class="op">=</span> nb[<span class="dv">1</span>] <span class="op">-</span> bank[<span class="dv">1</span>]<span class="op">;</span></span>
+<span id="cb13-578"><a href="#cb13-578" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(dx) <span class="op">&gt;</span> <span class="fl">0.05</span>) moves<span class="op">.</span><span class="fu">push</span>(dx <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="st">"more watery"</span> <span class="op">:</span> <span class="st">"less watery"</span>)<span class="op">;</span></span>
+<span id="cb13-579"><a href="#cb13-579" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="bu">Math</span><span class="op">.</span><span class="fu">abs</span>(dy) <span class="op">&gt;</span> <span class="fl">0.05</span>) moves<span class="op">.</span><span class="fu">push</span>(dy <span class="op">&gt;</span> <span class="dv">0</span> <span class="op">?</span> <span class="st">"more money-ish"</span> <span class="op">:</span> <span class="st">"less money-ish"</span>)<span class="op">;</span></span>
+<span id="cb13-580"><a href="#cb13-580" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> change <span class="op">=</span> moves<span class="op">.</span><span class="at">length</span> <span class="op">?</span> <span class="vs">`: </span><span class="sc">${</span>moves<span class="op">.</span><span class="fu">join</span>(<span class="st">" and "</span>)<span class="sc">}</span><span class="vs"> than at the start`</span> <span class="op">:</span> <span class="st">", hardly moving"</span><span class="op">;</span></span>
+<span id="cb13-581"><a href="#cb13-581" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="vs">`bank listens **</span><span class="sc">${</span><span class="fu">pct</span>(r<span class="op">.</span><span class="at">shares</span>[<span class="dv">1</span>])<span class="sc">}</span><span class="vs">** to the neighbour, **</span><span class="sc">${</span><span class="fu">pct</span>(r<span class="op">.</span><span class="at">shares</span>[<span class="dv">2</span>])<span class="sc">}</span><span class="vs">** to itself and **</span><span class="sc">${</span><span class="fu">pct</span>(r<span class="op">.</span><span class="at">shares</span>[<span class="dv">0</span>])<span class="sc">}</span><span class="vs">** to “the”, and lands at **</span><span class="sc">${</span>lands<span class="sc">}</span><span class="vs">**</span><span class="sc">${</span>change<span class="sc">}</span><span class="vs">.`</span><span class="op">;</span></span>
+<span id="cb13-582"><a href="#cb13-582" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-583"><a href="#cb13-583" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-584"><a href="#cb13-584" aria-hidden="true" tabindex="-1"></a><span class="co">// Give an Observable Plot chart the same hand-drawn wobble as the matplotlib figures.</span></span>
+<span id="cb13-585"><a href="#cb13-585" aria-hidden="true" tabindex="-1"></a>sketchify <span class="op">=</span> (svg) <span class="kw">=&gt;</span> {</span>
+<span id="cb13-586"><a href="#cb13-586" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> id <span class="op">=</span> <span class="st">"wobble-"</span> <span class="op">+</span> <span class="bu">Math</span><span class="op">.</span><span class="fu">random</span>()<span class="op">.</span><span class="fu">toString</span>(<span class="dv">36</span>)<span class="op">.</span><span class="fu">slice</span>(<span class="dv">2</span>)<span class="op">;</span></span>
+<span id="cb13-587"><a href="#cb13-587" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> ns <span class="op">=</span> <span class="st">"http://www.w3.org/2000/svg"</span><span class="op">;</span></span>
+<span id="cb13-588"><a href="#cb13-588" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> defs <span class="op">=</span> <span class="bu">document</span><span class="op">.</span><span class="fu">createElementNS</span>(ns<span class="op">,</span> <span class="st">"defs"</span>)<span class="op">;</span></span>
+<span id="cb13-589"><a href="#cb13-589" aria-hidden="true" tabindex="-1"></a>  defs<span class="op">.</span><span class="at">innerHTML</span> <span class="op">=</span> <span class="vs">`&lt;filter id="</span><span class="sc">${</span>id<span class="sc">}</span><span class="vs">" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"&gt;</span></span>
+<span id="cb13-590"><a href="#cb13-590" aria-hidden="true" tabindex="-1"></a><span class="vs">      &lt;feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4" result="noise"/&gt;</span></span>
+<span id="cb13-591"><a href="#cb13-591" aria-hidden="true" tabindex="-1"></a><span class="vs">      &lt;feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G"/&gt;</span></span>
+<span id="cb13-592"><a href="#cb13-592" aria-hidden="true" tabindex="-1"></a><span class="vs">    &lt;/filter&gt;`</span><span class="op">;</span></span>
+<span id="cb13-593"><a href="#cb13-593" aria-hidden="true" tabindex="-1"></a>  svg<span class="op">.</span><span class="fu">prepend</span>(defs)<span class="op">;</span></span>
+<span id="cb13-594"><a href="#cb13-594" aria-hidden="true" tabindex="-1"></a>  svg<span class="op">.</span><span class="fu">querySelectorAll</span>(<span class="st">"path, line, circle"</span>)<span class="op">.</span><span class="fu">forEach</span>(el <span class="kw">=&gt;</span> el<span class="op">.</span><span class="fu">setAttribute</span>(<span class="st">"filter"</span><span class="op">,</span> <span class="vs">`url(#</span><span class="sc">${</span>id<span class="sc">}</span><span class="vs">)`</span>))<span class="op">;</span></span>
+<span id="cb13-595"><a href="#cb13-595" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> svg<span class="op">;</span></span>
+<span id="cb13-596"><a href="#cb13-596" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-4-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-4-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-4-3" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-4-4" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-4-5" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-4-6" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-4-7" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-4-8" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+</div>
+<p>What you just saw is the whole of attention. Each neighbour pulls bank toward itself as hard as it matches, and the sharpness decides how much the best match dominates. Which raises the question: is this what a real transformer does?</p>
+</section>
+<section id="where-this-lives-in-a-transformer" class="level2">
+<h2 class="anchored" data-anchor-id="where-this-lives-in-a-transformer">Where this lives in a transformer</h2>
+<p>It is, with two upgrades we’ll get to in a moment. A transformer is built around exactly this score, share, blend step.</p>
+<p><strong>Every word, all at once.</strong> We followed bank, but every word does its own score, share, blend at the same time. Put all their shares in one table, with a row for each word doing the looking and a column for each word being looked at, and you get the picture people mean when they talk about “attention”:</p>
+<div id="cell-fig-grid" class="cell" data-execution_count="9">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.patches <span class="im">import</span> Rectangle</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>phrase <span class="op">=</span> [<span class="st">"the"</span>, <span class="st">"river"</span>, <span class="st">"bank"</span>]</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>grid <span class="op">=</span> np.array([attend(phrase, w)[<span class="dv">0</span>] <span class="cf">for</span> w <span class="kw">in</span> phrase])</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> sketch():</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">5.4</span>, <span class="fl">4.6</span>))</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    ax.imshow(grid, cmap<span class="op">=</span><span class="st">"Oranges"</span>, vmin<span class="op">=</span><span class="dv">0</span>, vmax<span class="op">=</span><span class="fl">1.6</span>)     <span class="co"># light enough to read dark text on</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> j <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>            ax.text(j, i, <span class="ss">f"</span><span class="sc">{</span>grid[i, j]<span class="sc">:.0%}</span><span class="ss">"</span>, ha<span class="op">=</span><span class="st">"center"</span>, va<span class="op">=</span><span class="st">"center"</span>, fontsize<span class="op">=</span><span class="dv">15</span>, color<span class="op">=</span><span class="st">"#1e1e1e"</span>)</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    ax.set_xticks(<span class="bu">range</span>(<span class="dv">3</span>), phrase)<span class="op">;</span> ax.set_yticks(<span class="bu">range</span>(<span class="dv">3</span>), phrase)</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    ax.xaxis.tick_top()<span class="op">;</span> ax.tick_params(length<span class="op">=</span><span class="dv">0</span>, labelsize<span class="op">=</span><span class="dv">14</span>)</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    top_labels <span class="op">=</span> [t.label2 <span class="cf">for</span> t <span class="kw">in</span> ax.xaxis.get_major_ticks()]</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> t, w <span class="kw">in</span> <span class="bu">zip</span>(top_labels <span class="op">+</span> ax.get_yticklabels(), phrase <span class="op">+</span> phrase):</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>        t.set_color(ink[w])</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>    ax.set_xlabel(<span class="st">"listens to"</span>, fontsize<span class="op">=</span><span class="dv">13</span>, labelpad<span class="op">=</span><span class="dv">14</span>)<span class="op">;</span> ax.xaxis.set_label_position(<span class="st">"top"</span>)</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>    ax.set_ylabel(<span class="st">"word doing the looking"</span>, fontsize<span class="op">=</span><span class="dv">13</span>)</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> side <span class="kw">in</span> ax.spines.values(): side.set_visible(<span class="va">False</span>)</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    ax.add_patch(Rectangle((<span class="op">-</span><span class="fl">0.5</span>, <span class="fl">1.5</span>), <span class="dv">3</span>, <span class="dv">1</span>, fill<span class="op">=</span><span class="va">False</span>, ec<span class="op">=</span>ink[<span class="st">"bank"</span>], lw<span class="op">=</span><span class="dv">3</span>))</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-grid" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-grid-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-grid-output-1.png" width="430" height="417" class="figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-grid-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;8: Attention in “the river bank”, every word at once. Each row is one word doing the looking; each square is how much it listens to the word above that column. Each row adds up to 100% (give or take rounding). bank’s row is the one we worked out by hand.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Compare this with the <a href="../rnn-cell/">RNN</a> from the last post. It passed one memory along the sentence a word at a time, so news from the first word had to survive many steps to reach the last one. Here every word reaches every other word in a single step, however far apart they are, and on either side: in “the bank loan”, bank sees “loan” straight away, which the RNN couldn’t. (Chatbots, which write one word at a time, add one rule: a word may only look at the words before it, because the later ones haven’t been written yet.) And since no row waits for another, a computer can work out all the rows at once. Those two things are a big part of why transformers replaced RNNs.</p>
+<p><strong>Two things our simple version gets wrong.</strong> First, look at river’s row: it gives 87% of its attention to <em>itself</em>. When a word matches using its own numbers, it always matches itself well, so it mostly listens to itself and barely changes. That’s why river hardly moved in <a href="#fig-before-after" class="quarto-xref">Figure&nbsp;5</a>. Real transformers fix this by giving each word three different sets of numbers, learned during training: one for <em>what it’s looking for</em>, one for <em>what it offers to be matched on</em>, and one for <em>what it hands over</em> in the blend. They’re called the <strong>query</strong>, the <strong>key</strong> and the <strong>value</strong>, and they’re the subject of the next post.</p>
+<p>Second, shuffle the phrase into “bank river the” and run the three steps again. bank lands in exactly the same spot, (1.40, 0.47). Nothing in score, share or blend knows which word came first, so attention on its own can’t tell “dog bites man” from “man bites dog”. Transformers fix this by mixing each word’s position into its numbers before attention starts. That’s the post after.</p>
+<p><strong>The rest of the machine.</strong> Attention is the centrepiece of a transformer, not the whole of it. After its attention step, each word also passes through a small neural network of its own, plus a couple of steps that keep the numbers well-behaved. That pair of steps, attention and then the small network, is repeated layer after layer: 6 times in the original transformer from 2017, and many more in today’s large models. And the words carry far more than two numbers each: 512 in that original transformer.</p>
+<p><strong>Not just words.</strong> Nothing in score, share, blend cares that the pieces are words. Any row of pieces will do, as long as each piece is a list of numbers: squares cut from a photo, slices of a recording, notes in a melody. Later posts in this series follow attention into each of them.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>In code
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>In PyTorch, a popular library for neural networks, <code>torch.nn.functional.scaled_dot_product_attention</code> does score, share, blend for every word at once. It expects the query, key and value upgrade from the next post, and it adds one extra tweak: the “scaled” in its name divides every score by a fixed amount before the share step. That’s the sharpness knob from the playground, set automatically.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="recap" class="level2">
+<h2 class="anchored" data-anchor-id="recap">Recap</h2>
+<ul>
+<li>A model stores each word as a fixed list of numbers, so on its own a word like “bank” can’t change its meaning to fit the sentence.</li>
+<li>Attention lets each word look at every word in the sentence, itself included, in three steps: <strong>score</strong> how well they match (multiply matching numbers and add), turn the scores into <strong>shares</strong> that add up to 1 (<span class="math inline">e^{\text{score}}</span>, then divide by the total), and <strong>blend</strong> the words by their shares.</li>
+<li>The blend is a weighted average, so a word moves toward the words it listens to: bank went to (1.40, 0.47) next to “river” and to (0.47, 1.40) next to “loan”.</li>
+<li>Every word does this at the same time, and that table of who listens to whom is the attention at the heart of every transformer.</li>
+<li>Two upgrades make it the real thing: separate numbers for looking, being found and handing over (queries, keys and values), and a sense of word order. Those are the next two posts.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InZpZXdvZiBrbm9icyA9IElucHV0cy5mb3JtKHtcbiAgbng6IElucHV0cy5yYW5nZShbLTEsIDIuNV0sIHt2YWx1ZTogMiwgc3RlcDogMC4xLCBsYWJlbDogXCJuZWlnaGJvdXI6IGhvdyB3YXRlcnlcIn0pLFxuICBueTogSW5wdXRzLnJhbmdlKFstMSwgMi41XSwge3ZhbHVlOiAwLCBzdGVwOiAwLjEsIGxhYmVsOiBcIm5laWdoYm91cjogaG93IG1vbmV5LWlzaFwifSksXG4gIGs6IElucHV0cy5yYW5nZShbMCwgM10sIHt2YWx1ZTogMSwgc3RlcDogMC4xLCBsYWJlbDogXCJzaGFycG5lc3NcIn0pXG59KVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC0yIiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoie1xuICBjb25zdCByID0gYXR0ZW5kSlMoW2tub2JzLm54LCBrbm9icy5ueV0sIGtub2JzLmspO1xuICBjb25zdCBib3ggPSBodG1sYDxkaXYgc3R5bGU9XCJkaXNwbGF5OiBmbGV4OyBmbGV4LXdyYXA6IHdyYXA7IGdhcDogMTBweDsgYWxpZ24taXRlbXM6IGZsZXgtZW5kXCI+PC9kaXY+YDtcbiAgY29uc3QgbGVmdCA9IGh0bWxgPGRpdiBzdHlsZT1cIndpZHRoOiAzNTBweFwiPiR7bGVnZW5kKCl9PC9kaXY+YDtcbiAgbGVmdC5hcHBlbmQoc2tldGNoaWZ5KG1hcENoYXJ0KHIpKSk7XG4gIGJveC5hcHBlbmQobGVmdCwgc2tldGNoaWZ5KHNoYXJlQ2hhcnQocikpKTtcbiAgcmV0dXJuIGJveDtcbn1cbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMyIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6Im1kYCR7bmVpZ2hib3VyTm90ZShhdHRlbmRKUyhba25vYnMubngsIGtub2JzLm55XSwga25vYnMuayksIGtub2JzLmspfWBcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtNCIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6Ii8vIEhlbHBlcnMgZm9yIHRoZSBwbGF5Z3JvdW5kLlxuZm9udCA9IFwiJ0h1bW9yIFNhbnMnLCAnQ29taWMgTmV1ZScsICdDb21pYyBTYW5zIE1TJywgY3Vyc2l2ZVwiXG5wZW5zID0gKHtpbms6IFwiIzFlMWUxZVwiLCBncmV5OiBcIiNjZWQ0ZGFcIn0pXG5cbi8vIFNjb3JlLCBzaGFyZSwgYmxlbmQgZm9yIGJhbmsgaW4gXCJ0aGUgPG5laWdoYm91cj4gYmFua1wiLCB3aXRoIHNjb3JlcyBtdWx0aXBsaWVkIGJ5IGsuXG5hdHRlbmRKUyA9IChuZWlnaGJvdXIsIGspID0+IHtcbiAgY29uc3QgYmFuayA9IHdvcmRzX2pzLmJhbms7XG4gIGNvbnN0IG5hbWVzID0gW1widGhlXCIsIFwibmVpZ2hib3VyXCIsIFwiYmFua1wiXTtcbiAgY29uc3QgbnVtcyA9IFt3b3Jkc19qcy50aGUsIG5laWdoYm91ciwgYmFua107XG4gIGNvbnN0IHJhdyA9IG51bXMubWFwKHYgPT4gdlswXSAqIGJhbmtbMF0gKyB2WzFdICogYmFua1sxXSk7XG4gIGNvbnN0IGV4cHMgPSByYXcubWFwKHMgPT4gTWF0aC5leHAoayAqIHMpKTtcbiAgY29uc3QgdG90YWwgPSBleHBzLnJlZHVjZSgoYSwgYikgPT4gYSArIGIsIDApO1xuICBjb25zdCBzaGFyZXMgPSBleHBzLm1hcChlID0+IGUgLyB0b3RhbCk7XG4gIGNvbnN0IGJsZW5kID0gWzAsIDFdLm1hcChqID0+IHNoYXJlcy5yZWR1Y2UoKGEsIHMsIGkpID0+IGEgKyBzICogbnVtc1tpXVtqXSwgMCkpO1xuICByZXR1cm4ge25hbWVzLCBudW1zLCByYXcsIHNoYXJlcywgYmxlbmQsIGJhbmt9O1xufVxuXG5tYXBDaGFydCA9IChyKSA9PiB7XG4gIGNvbnN0IGxpbSA9IFstMS4zLCAyLjhdO1xuICBjb25zdCBbbmIsIGJhbmssIG5icl0gPSBbci5ibGVuZCwgci5iYW5rLCByLm51bXNbMV1dO1xuICByZXR1cm4gUGxvdC5wbG90KHtcbiAgICB3aWR0aDogMzUwLCBoZWlnaHQ6IDM1MCwgbWFyZ2luTGVmdDogNDUsIG1hcmdpbkJvdHRvbTogNDUsIG1hcmdpblRvcDogMjUsIG1hcmdpblJpZ2h0OiAxNSxcbiAgICBzdHlsZToge2ZvbnRGYW1pbHk6IGZvbnQsIGZvbnRTaXplOiBcIjE0cHhcIiwgYmFja2dyb3VuZDogXCJ3aGl0ZVwifSxcbiAgICB4OiB7ZG9tYWluOiBsaW0sIHRpY2tzOiBbLTEsIDAsIDEsIDJdLCB0aWNrRm9ybWF0OiBkID0+IGAke2R9YCwgbGFiZWw6IFwiaG93IHdhdGVyeVwiLCBsYWJlbEFuY2hvcjogXCJjZW50ZXJcIiwgbGFiZWxBcnJvdzogXCJub25lXCJ9LFxuICAgIHk6IHtkb21haW46IGxpbSwgdGlja3M6IFstMSwgMCwgMSwgMl0sIHRpY2tGb3JtYXQ6IGQgPT4gYCR7ZH1gLCBsYWJlbDogXCJob3cgbW9uZXktaXNoXCIsIGxhYmVsQXJyb3c6IFwibm9uZVwifSxcbiAgICBtYXJrczogW1xuICAgICAgUGxvdC5ydWxlWShbbGltWzBdXSwge3N0cm9rZTogcGVucy5pbmssIHN0cm9rZVdpZHRoOiAyfSksXG4gICAgICBQbG90LnJ1bGVYKFtsaW1bMF1dLCB7c3Ryb2tlOiBwZW5zLmluaywgc3Ryb2tlV2lkdGg6IDJ9KSxcbiAgICAgIFBsb3QucnVsZVgoWzBdLCB7c3Ryb2tlOiBwZW5zLmdyZXl9KSwgUGxvdC5ydWxlWShbMF0sIHtzdHJva2U6IHBlbnMuZ3JleX0pLFxuICAgICAgUGxvdC5kb3QoW3dvcmRzX2pzLnJpdmVyLCB3b3Jkc19qcy5sb2FuXSwge3g6IGQgPT4gZFswXSwgeTogZCA9PiBkWzFdLCByOiA3LCBzdHJva2U6IHBlbnMuZ3JleSwgc3Ryb2tlV2lkdGg6IDEuNX0pLFxuICAgICAgLy8gTGFuZG1hcmsgbmFtZXMsIGhpZGRlbiB3aGVuIHRoZSBuZWlnaGJvdXIgc2l0cyBvbiB0b3Agb2YgdGhlbS5cbiAgICAgIFBsb3QudGV4dChbW1wicml2ZXJcIiwgLi4ud29yZHNfanMucml2ZXJdLCBbXCJsb2FuXCIsIC4uLndvcmRzX2pzLmxvYW5dXVxuICAgICAgICAgICAgICAgICAgLmZpbHRlcihkID0+IE1hdGguaHlwb3QoZFsxXSAtIG5iclswXSwgZFsyXSAtIG5iclsxXSkgPiAwLjQpLFxuICAgICAgICAgICAgICAgIHt4OiBkID0+IGRbMV0sIHk6IGQgPT4gZFsyXSwgdGV4dDogZCA9PiBkWzBdLCBkeTogMTgsIGZpbGw6IFwiI2FkYjViZFwiLCBmb250U2l6ZTogMTJ9KSxcbiAgICAgIFBsb3QuZG90KFt3b3Jkc19qcy50aGVdLCB7eDogZCA9PiBkWzBdLCB5OiBkID0+IGRbMV0sIHI6IDcsIGZpbGw6IGlua19qcy50aGV9KSxcbiAgICAgIFBsb3QuZG90KFtuYnJdLCB7eDogZCA9PiBkWzBdLCB5OiBkID0+IGRbMV0sIHI6IDcsIGZpbGw6IGlua19qcy5yaXZlcn0pLFxuICAgICAgUGxvdC5kb3QoW2JhbmtdLCB7eDogZCA9PiBkWzBdLCB5OiBkID0+IGRbMV0sIHI6IDcsIHN0cm9rZTogaW5rX2pzLmJhbmssIHN0cm9rZVdpZHRoOiAyfSksXG4gICAgICBQbG90LmFycm93KFtbLi4uYmFuaywgLi4ubmJdXSwge3gxOiBkID0+IGRbMF0sIHkxOiBkID0+IGRbMV0sIHgyOiBkID0+IGRbMl0sIHkyOiBkID0+IGRbM10sXG4gICAgICAgICAgICAgICAgIHN0cm9rZTogaW5rX2pzLmJhbmssIHN0cm9rZVdpZHRoOiAyLjUsIGluc2V0OiA4fSksXG4gICAgICBQbG90LmRvdChbbmJdLCB7eDogZCA9PiBkWzBdLCB5OiBkID0+IGRbMV0sIHI6IDcsIGZpbGw6IGlua19qcy5iYW5rfSlcbiAgICBdXG4gIH0pO1xufVxuXG4vLyBXaGljaCBkb3QgaXMgd2hpY2gsIGFib3ZlIHRoZSBtYXAgKGxhYmVscyBvbiB0aGUgbWFwIGl0c2VsZiB3b3VsZCBjb2xsaWRlIGFzIHRoaW5ncyBtb3ZlKS5cbmxlZ2VuZCA9ICgpID0+IHtcbiAgY29uc3QgaXRlbSA9IChtYXJrLCBjb2xvdXIsIHRleHQpID0+IGA8c3BhbiBzdHlsZT1cIm1hcmdpbi1yaWdodDogMTRweDsgd2hpdGUtc3BhY2U6IG5vd3JhcFwiPjxzcGFuIHN0eWxlPVwiY29sb3I6ICR7Y29sb3VyfTsgZm9udC1zaXplOiAxOHB4XCI+JHttYXJrfTwvc3Bhbj4gJHt0ZXh0fTwvc3Bhbj5gO1xuICByZXR1cm4gaHRtbGA8ZGl2IHN0eWxlPVwiZm9udC1mYW1pbHk6ICR7Zm9udH07IGZvbnQtc2l6ZTogMTRweDsgbWFyZ2luLWxlZnQ6IDQ1cHg7IGxpbmUtaGVpZ2h0OiAxLjZcIj4ke1tcbiAgICBpdGVtKFwi4pePXCIsIGlua19qcy50aGUsIFwidGhlXCIpLCBpdGVtKFwi4pePXCIsIGlua19qcy5yaXZlciwgXCJuZWlnaGJvdXJcIiksXG4gICAgaXRlbShcIuKXi1wiLCBpbmtfanMuYmFuaywgXCJiYW5rIGF0IHRoZSBzdGFydFwiKSwgaXRlbShcIuKXj1wiLCBpbmtfanMuYmFuaywgXCJuZXcgYmFua1wiKV0uam9pbihcIlwiKX08L2Rpdj5gO1xufVxuXG5zaGFyZUNoYXJ0ID0gKHIpID0+IHtcbiAgY29uc3QgY29sb3VyID0ge3RoZTogaW5rX2pzLnRoZSwgbmVpZ2hib3VyOiBpbmtfanMucml2ZXIsIGJhbms6IGlua19qcy5iYW5rfTtcbiAgY29uc3QgZGF0YSA9IHIubmFtZXMubWFwKChuLCBpKSA9PiAoe3dvcmQ6IG4sIHNoYXJlOiByLnNoYXJlc1tpXX0pKTtcbiAgcmV0dXJuIFBsb3QucGxvdCh7XG4gICAgd2lkdGg6IDI1MCwgaGVpZ2h0OiAzNTAsIG1hcmdpbkxlZnQ6IDEwLCBtYXJnaW5Cb3R0b206IDQ1LCBtYXJnaW5Ub3A6IDQwLCBtYXJnaW5SaWdodDogMTAsXG4gICAgc3R5bGU6IHtmb250RmFtaWx5OiBmb250LCBmb250U2l6ZTogXCIxNHB4XCIsIGJhY2tncm91bmQ6IFwid2hpdGVcIn0sXG4gICAgeDoge2RvbWFpbjogci5uYW1lcywgbGFiZWw6IG51bGwsIHBhZGRpbmc6IDAuM30sXG4gICAgeToge2RvbWFpbjogWzAsIDEuMDhdLCBheGlzOiBudWxsfSxcbiAgICBtYXJrczogW1xuICAgICAgUGxvdC5iYXJZKGRhdGEsIHt4OiBcIndvcmRcIiwgeTogXCJzaGFyZVwiLCBmaWxsOiBkID0+IGNvbG91cltkLndvcmRdfSksXG4gICAgICBQbG90LnJ1bGVZKFswXSwge3N0cm9rZTogcGVucy5pbmssIHN0cm9rZVdpZHRoOiAyfSksXG4gICAgICBQbG90LnRleHQoZGF0YSwge3g6IFwid29yZFwiLCB5OiBcInNoYXJlXCIsIHRleHQ6IGQgPT4gYCR7TWF0aC5yb3VuZChkLnNoYXJlICogMTAwKX0lYCwgZHk6IC0xMCwgZm9udFNpemU6IDE1fSksXG4gICAgICBQbG90LnRleHQoW1wiaG93IG11Y2ggYmFuayBsaXN0ZW5zXCJdLCB7ZnJhbWVBbmNob3I6IFwidG9wXCIsIGR5OiAtMjAsIGZvbnRTaXplOiAxNH0pXG4gICAgXVxuICB9KTtcbn1cblxuLy8gVGhlIG9uZS1saW5lIG5vdGUgdW5kZXIgdGhlIHBsYXlncm91bmQuXG5uZWlnaGJvdXJOb3RlID0gKHIsIGspID0+IHtcbiAgY29uc3QgcGN0ID0gdiA9PiBgJHtNYXRoLnJvdW5kKHYgKiAxMDApfSVgO1xuICBjb25zdCBmID0gdiA9PiB2LnRvRml4ZWQoMik7XG4gIGNvbnN0IFtuYiwgYmFua10gPSBbci5ibGVuZCwgci5iYW5rXTtcbiAgY29uc3QgbGFuZHMgPSBgKCR7ZihuYlswXSl9LCAke2YobmJbMV0pfSlgO1xuICBpZiAoayA9PT0gMClcbiAgICByZXR1cm4gYFdpdGggKipzaGFycG5lc3MgMCoqIGV2ZXJ5IHNjb3JlIGJlY29tZXMgMCwgc28gYmFuayBsaXN0ZW5zIHRvIGFsbCB0aHJlZSB3b3JkcyBlcXVhbGx5ICgqKjMzJSoqIGVhY2gpIGFuZCBsYW5kcyBhdCB0aGVpciBwbGFpbiBhdmVyYWdlLCAqKiR7bGFuZHN9KiosIHdoYXRldmVyIHRoZSB3b3JkcyBtZWFuLmA7XG4gIGNvbnN0IHRvcCA9IHIuc2hhcmVzLmluZGV4T2YoTWF0aC5tYXgoLi4uci5zaGFyZXMpKTtcbiAgaWYgKHIuc2hhcmVzW3RvcF0gPj0gMC45KSB7XG4gICAgY29uc3Qgd2hvID0gW1wi4oCcdGhl4oCdXCIsIFwidGhlIG5laWdoYm91clwiLCBcIml0c2VsZlwiXVt0b3BdO1xuICAgIHJldHVybiBgYmFuayBnaXZlcyAqKiR7cGN0KHIuc2hhcmVzW3RvcF0pfSoqIG9mIGl0cyBhdHRlbnRpb24gdG8gJHt3aG99LCBzbyB0aGUgYmxlbmQgaXMgYWxtb3N0IGEgY29weSBvZiBpdDogYmFuayBsYW5kcyBhdCAqKiR7bGFuZHN9KiouYDtcbiAgfVxuICBpZiAoci5yYXdbMV0gPCAwKVxuICAgIHJldHVybiBgVGhlIG5laWdoYm91ciBwb2ludHMgYXdheSBmcm9tIGJhbmsgKHNjb3JlICR7ZihyLnJhd1sxXSkucmVwbGFjZShcIi1cIiwgXCLiiJJcIil9IGJlZm9yZSBzaGFycGVuaW5nKSwgc28gaXQgZ2V0cyBvbmx5ICoqJHtwY3Qoci5zaGFyZXNbMV0pfSoqIG9mIHRoZSBhdHRlbnRpb24uIGJhbmsgbGFuZHMgYXQgKioke2xhbmRzfSoqOiBpdCBuZXZlciBtb3ZlcyBhd2F5IGZyb20gYSB3b3JkLCBvbmx5IHRvd2FyZCB0aGUgb25lcyBpdCBsaXN0ZW5zIHRvLmA7XG4gIGNvbnN0IG1vdmVzID0gW107XG4gIGNvbnN0IGR4ID0gbmJbMF0gLSBiYW5rWzBdLCBkeSA9IG5iWzFdIC0gYmFua1sxXTtcbiAgaWYgKE1hdGguYWJzKGR4KSA+IDAuMDUpIG1vdmVzLnB1c2goZHggPiAwID8gXCJtb3JlIHdhdGVyeVwiIDogXCJsZXNzIHdhdGVyeVwiKTtcbiAgaWYgKE1hdGguYWJzKGR5KSA+IDAuMDUpIG1vdmVzLnB1c2goZHkgPiAwID8gXCJtb3JlIG1vbmV5LWlzaFwiIDogXCJsZXNzIG1vbmV5LWlzaFwiKTtcbiAgY29uc3QgY2hhbmdlID0gbW92ZXMubGVuZ3RoID8gYDogJHttb3Zlcy5qb2luKFwiIGFuZCBcIil9IHRoYW4gYXQgdGhlIHN0YXJ0YCA6IFwiLCBoYXJkbHkgbW92aW5nXCI7XG4gIHJldHVybiBgYmFuayBsaXN0ZW5zICoqJHtwY3Qoci5zaGFyZXNbMV0pfSoqIHRvIHRoZSBuZWlnaGJvdXIsICoqJHtwY3Qoci5zaGFyZXNbMl0pfSoqIHRvIGl0c2VsZiBhbmQgKioke3BjdChyLnNoYXJlc1swXSl9KiogdG8g4oCcdGhl4oCdLCBhbmQgbGFuZHMgYXQgKioke2xhbmRzfSoqJHtjaGFuZ2V9LmA7XG59XG5cbi8vIEdpdmUgYW4gT2JzZXJ2YWJsZSBQbG90IGNoYXJ0IHRoZSBzYW1lIGhhbmQtZHJhd24gd29iYmxlIGFzIHRoZSBtYXRwbG90bGliIGZpZ3VyZXMuXG5za2V0Y2hpZnkgPSAoc3ZnKSA9PiB7XG4gIGNvbnN0IGlkID0gXCJ3b2JibGUtXCIgKyBNYXRoLnJhbmRvbSgpLnRvU3RyaW5nKDM2KS5zbGljZSgyKTtcbiAgY29uc3QgbnMgPSBcImh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnXCI7XG4gIGNvbnN0IGRlZnMgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50TlMobnMsIFwiZGVmc1wiKTtcbiAgZGVmcy5pbm5lckhUTUwgPSBgPGZpbHRlciBpZD1cIiR7aWR9XCIgZmlsdGVyVW5pdHM9XCJ1c2VyU3BhY2VPblVzZVwiIHg9XCIwXCIgeT1cIjBcIiB3aWR0aD1cIjEwMCVcIiBoZWlnaHQ9XCIxMDAlXCI+XG4gICAgICA8ZmVUdXJidWxlbmNlIHR5cGU9XCJmcmFjdGFsTm9pc2VcIiBiYXNlRnJlcXVlbmN5PVwiMC4wMlwiIG51bU9jdGF2ZXM9XCIyXCIgc2VlZD1cIjRcIiByZXN1bHQ9XCJub2lzZVwiLz5cbiAgICAgIDxmZURpc3BsYWNlbWVudE1hcCBpbj1cIlNvdXJjZUdyYXBoaWNcIiBpbjI9XCJub2lzZVwiIHNjYWxlPVwiNFwiIHhDaGFubmVsU2VsZWN0b3I9XCJSXCIgeUNoYW5uZWxTZWxlY3Rvcj1cIkdcIi8+XG4gICAgPC9maWx0ZXI+YDtcbiAgc3ZnLnByZXBlbmQoZGVmcyk7XG4gIHN2Zy5xdWVyeVNlbGVjdG9yQWxsKFwicGF0aCwgbGluZSwgY2lyY2xlXCIpLmZvckVhY2goZWwgPT4gZWwuc2V0QXR0cmlidXRlKFwiZmlsdGVyXCIsIGB1cmwoIyR7aWR9KWApKTtcbiAgcmV0dXJuIHN2Zztcbn1cbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldFF1aWV0Iiwic291cmNlIjoic2hpbnlJbnB1dCgna25vYnMnKSJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../posts/attention";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
