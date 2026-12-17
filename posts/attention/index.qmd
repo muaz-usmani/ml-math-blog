@@ -1,6 +1,6 @@
 ---
 title: "Attention: how a word borrows meaning from its neighbours"
-description: "The same word means different things in different sentences. Attention is the small rule that lets each word look at the others and take on their meaning: score, share, blend."
+description: "The same word means different things in different sentences. Attention, the heart of the transformer, lets each word look at the others and borrow their meaning: score, share, blend."
 date: 2026-12-17
 order: 6
 categories: [attention]
@@ -99,7 +99,9 @@ bank loan" it hasn't read "loan" yet. We need something more direct.
 
 So here is the question for the rest of this post: **how can "bank" move on the
 map, depending on which words are around it**, using nothing but arithmetic on
-the numbers in that table?
+the numbers in that table? The answer is a small rule called **attention**, and
+it's the heart of the **transformer**, the design behind today's chatbots and
+translation apps.
 
 ## Look around, then blend
 
@@ -110,13 +112,13 @@ that match it** and less to the ones that don't. Then it **becomes a blend** of
 what it heard: mostly the words it listened to most, a pinch of the rest.
 
 "river" shares bank's wateriness, so bank listens to it a lot. "the" has nothing
-in common with bank, so bank barely listens to it. Bank also listens to itself,
+in common with bank, so bank barely listens to it. bank also listens to itself,
 so it doesn't forget what it was. The blend comes out mostly "river" and "bank",
 and that pulls bank toward the water side of the map.
 
 ```{python}
 #| label: fig-listen
-#| fig-cap: "\"bank\" listens to every word in the phrase, itself included, and becomes a blend of them. The thickness of each arrow is how much it listens. Those thicknesses are the real amounts we'll work out by hand in a moment."
+#| fig-cap: "\"bank\" listens to every word in the phrase, itself included, and becomes a blend of them. The thickness of each arrow is how much it listens. Those thicknesses are the real amounts we'll work out in 'Bank, by hand' below."
 from matplotlib.patches import FancyBboxPatch
 with sketch():
     fig, ax = plt.subplots(figsize=(7.5, 3.8))
@@ -381,9 +383,9 @@ and less money-ish. That's the riverside bank. (Without rounding the shares
 along the way, the computer gets 1.405, shown as 1.40 in the figures. The
 difference is just rounding.)
 
-Now the other phrase, "the bank loan". Bank's scores are 0 for "the", 2 for
+Now the other phrase, "the bank loan". bank's scores are 0 for "the", 2 for
 itself, and 1×0 + 1×2 = 2 for "loan": **the same three scores**, so the same
-shares, 0.06, 0.47 and 0.47. What changes is what gets blended. Loan's
+shares, 0.06, 0.47 and 0.47. What changes is what gets blended. loan's
 numbers are (0, 2) instead of river's (2, 0):
 
 $$
@@ -424,7 +426,7 @@ with sketch():
     plt.show()
 ```
 
-So that's the answer to the question from the start. Bank's numbers were the
+So that's the answer to the question from the start. bank's numbers were the
 same in both phrases, and so was the rule. Even the shares came out the same.
 The neighbours alone pulled it to the water side in one phrase and the money
 side in the other.
@@ -601,9 +603,8 @@ dominates. Which raises the question: is this what a real transformer does?
 
 ## Where this lives in a transformer
 
-It is, with two upgrades we'll get to in a moment. The **transformer**, the
-design behind today's chatbots and translation apps, is built around exactly
-this score, share, blend step.
+It is, with two upgrades we'll get to in a moment. A transformer is built around
+exactly this score, share, blend step.
 
 **Every word, all at once.** We followed bank, but every word does its own
 score, share, blend at the same time. Put all their shares in one table, with a
@@ -637,7 +638,10 @@ with sketch():
 Compare this with the [RNN](../rnn-cell/) from the last post. It passed one
 memory along the sentence a word at a time, so news from the first word had to
 survive many steps to reach the last one. Here every word reaches every other
-word in a single step, however far apart they are. And since no row waits for
+word in a single step, however far apart they are, and on either side: in "the
+bank loan", bank sees "loan" straight away, which the RNN couldn't. (Chatbots,
+which write one word at a time, add one rule: a word may only look at the words
+before it, because the later ones haven't been written yet.) And since no row waits for
 another, a computer can work out all the rows at once. Those two things are a
 big part of why transformers replaced RNNs.
 
@@ -657,7 +661,7 @@ blend knows which word came first, so attention on its own can't tell "dog
 bites man" from "man bites dog". Transformers fix this by mixing each word's
 position into its numbers before attention starts. That's the post after.
 
-**The rest of the machine.** Attention is the centerpiece of a transformer, not
+**The rest of the machine.** Attention is the centrepiece of a transformer, not
 the whole of it. After its attention step, each word also passes through a
 small neural network of its own, plus a couple of steps that keep the numbers
 well-behaved. That pair of steps, attention and then the small network, is
