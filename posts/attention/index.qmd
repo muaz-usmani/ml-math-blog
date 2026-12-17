@@ -678,3 +678,19 @@ post, and it adds one extra tweak: the "scaled" in its name divides every
 score by a fixed amount before the share step. That's the sharpness knob from
 the playground, set automatically.
 :::
+
+## Recap
+
+- A model stores each word as a fixed list of numbers, so on its own a word
+  like "bank" can't change its meaning to fit the sentence.
+- Attention lets each word look at every word in the sentence, itself included,
+  in three steps: **score** how well they match (multiply matching numbers and
+  add), turn the scores into **shares** that add up to 1 ($e^{\text{score}}$,
+  then divide by the total), and **blend** the words by their shares.
+- The blend is a weighted average, so a word moves toward the words it listens
+  to: bank went to (1.40, 0.47) next to "river" and to (0.47, 1.40) next to "loan".
+- Every word does this at the same time, and that table of who listens to whom
+  is the attention at the heart of every transformer.
+- Two upgrades make it the real thing: separate numbers for looking, being
+  found and handing over (queries, keys and values), and a sense of word order.
+  Those are the next two posts.
