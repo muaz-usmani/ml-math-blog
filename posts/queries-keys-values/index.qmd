@@ -97,3 +97,84 @@ score of 0. Meanwhile, every word is perfectly alike with itself.
 But "it" doesn't need a word that's *like* it. It needs the word it *stands
 for*, which here is the very word that's nothing like it. So the question for
 this post is: **how can "it" find a word it has nothing in common with?**
+
+## A question, a label and a gift
+
+Look again at what a word's two numbers had to do in the last post. They did
+three jobs at once:
+
+1. **Asking.** When "it" rebuilds itself, every other word is scored against
+   "it"'s numbers. They are, in effect, its question: *who should I listen to?*
+2. **Being found.** When a word scores "it", it's "it"'s numbers that get
+   matched. They are its label.
+3. **Handing over.** In the blend, "it"'s numbers are what it hands to whoever
+   listens to it.
+
+One set of numbers for three jobs is the whole trouble. "it"'s question and its
+label are the same two numbers, so its question (*anyone here a pronoun?*) is
+answered best by its own label. A word that asks with its own numbers can only
+find words like itself.
+
+The fix is to give each word three versions of itself, one per job:
+
+- a **query**: what I'm looking for;
+- a **key**: what I can be found by;
+- a **value**: what I hand over.
+
+Scores now compare one word's query with the other words' keys. So "it" can ask
+for an animal while its key still honestly says "pronoun", and its question is
+now answered by "cat", not by itself:
+
+```{python}
+#| label: fig-cards
+#| fig-cap: "Each word gets three versions of itself, one per job. \"it\"'s query asks for an animal, so it matches \"cat\"'s key. \"cat\" needs nothing from anyone in this sentence, so its query asks for nothing much."
+from matplotlib.patches import FancyBboxPatch
+
+cards = {
+    "it":  [("looking for:", "an animal"), ("I am:", "a pronoun"), ("I hand over:", "pronoun-ness")],
+    "cat": [("looking for:", "nothing much"), ("I am:", "an animal"), ("I hand over:", "animal-ness")],
+}
+col_x = [3.2, 5.9, 8.6]          # centres of the query, key and value columns
+row_y = {"it": 3.9, "cat": 1.4}  # centres of each word's row
+w, h = 2.3, 1.25
+
+with sketch():
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.set_xlim(0.3, 9.9); ax.set_ylim(0.3, 5.6); ax.axis("off")
+    for x, name, job in zip(col_x, ["query", "key", "value"],
+                            ["what I'm looking for", "what I can be found by", "what I hand over"]):
+        ax.text(x, 5.3, name, ha="center", fontsize=17, weight="bold")
+        ax.text(x, 4.85, job, ha="center", fontsize=11, color="#495057")
+    for word, row in cards.items():
+        y = row_y[word]
+        ax.text(1.2, y, f"\"{word}\"", ha="center", va="center", fontsize=20, color=ink[word])
+        for x, (small, big) in zip(col_x, row):
+            ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0.05",
+                                        fc=ink[word] + "18", ec=ink[word], lw=2))
+            ax.text(x, y + 0.22, small, ha="center", va="center", fontsize=11, color="#495057")
+            ax.text(x, y - 0.2, big, ha="center", va="center", fontsize=14, color=ink[word])
+    # "it"'s query finds "cat"'s key
+    ax.annotate("", xy=(col_x[1] - 0.55, row_y["cat"] + h / 2 + 0.05),
+                xytext=(col_x[0] + 0.55, row_y["it"] - h / 2 - 0.05),
+                arrowprops=dict(arrowstyle="-|>", lw=2.5, color="#9c36b5", mutation_scale=20))
+    ax.text(4.55, 2.65, "match!", ha="center", va="center", fontsize=14, color="#9c36b5", rotation=0,
+            bbox=dict(fc="white", ec="none", pad=1))
+    plt.show()
+```
+
+A good everyday picture is searching a library's catalogue. What you type into
+the search box is your **query**. Each book carries a few tags, and the search
+compares your words with the tags, not with the pages: those are the **keys**.
+And what you carry home is the book itself, not its tags: the **value**. The
+three are different things, and what you type doesn't have to look anything like
+the book you want. That's exactly the freedom "it" needs.
+
+The picture breaks in two places. A library hands you one book; attention hands
+you a *blend* of every book, weighted by how well each one's tags matched your
+search (the share step from the last post, unchanged). And in a library, a
+person writes the tags. In a transformer nobody does: how each word turns into
+a query, a key and a value is learned from lots of text. In this post we'll
+choose it ourselves, so you can see every number.
+
+But a word is still just two numbers. **How do you make three different
+versions out of the same two numbers?**

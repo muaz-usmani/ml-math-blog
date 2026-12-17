@@ -126,7 +126,7 @@ in a real model every word has a non-empty query.
 
 | # | Section | What it adds toward the goal | Opens with (from the section before) | Leaves for the next | Status |
 |---|---|---|---|---|---|
-| 1 | A word that needs a stranger | Reminder of post 1 in two lines; the sentence; the cat/ate/it map; plain attention gives "it" 96% to itself (fig 1) | — | How can "it" find a word it has nothing in common with? | not started |
+| 1 | A word that needs a stranger | Reminder of post 1 in two lines; the sentence; the cat/ate/it map; plain attention gives "it" 96% to itself (fig 1) | — | How can "it" find a word it has nothing in common with? | approved 2026-12-17 |
 | 2 | A question, a label and a gift | The idea: three versions per word, one per job (fig 2). Analogy: searching a library: what you type (query), the tags on each book (key), the book you take home (value); where it breaks (you take home a blend of every book, weighted; nobody writes the tags, they're learned) | How can "it" find "cat"? | How do you make three versions out of one word's two numbers? | not started |
 | 3 | Three recipes | The recipe (four dials, two sums); query, key, value recipes; score = query · key; share and blend as in post 1 but with values; the ÷√d tweak (callout: why √d and not d). Fig 3 | How do you make three versions? | Let's run it on "it" | not started |
 | 4 | "it", by hand | The table above, the mirror image of post 1's result, then the ÷√2 version; fig 4 | The recipes, ready to use | What if the query's dials were different? | not started |
