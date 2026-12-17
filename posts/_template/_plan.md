@@ -7,6 +7,12 @@ The leading `_` in the file name keeps it off the website.
 
 What the reader should remember if they forget everything else.
 
+## The story
+
+The one goal the whole post works toward, and the path the reader takes to
+reach it. Every section must move along this path; a section that doesn't
+belongs in another post.
+
 ## What the reader must already know
 
 - Prerequisite, and which earlier post covers it (or a two-line reminder in the post).
@@ -31,12 +37,16 @@ The exact numbers and steps the reader will follow with a pencil.
 
 ## Outline
 
-Follows the section order in `index.qmd`:
+Follows the section order in `index.qmd`, with headings in the post's own
+words. Sections are written and approved one at a time (see CLAUDE.md,
+"Workflow"); update the status column as each one is approved.
 
-1. The question
-2. The idea, without symbols
-3. Now the math, one step at a time
-4. Work one example by hand
-5. See it
-6. Where this shows up in ML
-7. Recap
+| # | Section | What it adds toward the goal | Opens with (from the section before) | Leaves for the next | Status |
+|---|---|---|---|---|---|
+| 1 | The question | | | | not started |
+| 2 | The idea, without symbols | | | | not started |
+| 3 | Now the math, one step at a time | | | | not started |
+| 4 | Work one example by hand | | | | not started |
+| 5 | See it | | | | not started |
+| 6 | Where this shows up in ML | | | | not started |
+| 7 | Recap | | | | not started |

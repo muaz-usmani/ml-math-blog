@@ -40,14 +40,16 @@ A step becomes more than one post when it holds more than one idea (see
 
 ## Status
 
-**On hold since 2026-12-16** while a standalone post on the RNN cell
-(`posts/rnn-cell/`) is written. Step 5 can build on that post instead of
-repeating it.
+**On hold, by the user's decision of 2026-12-17, until they resume it.** (It
+first paused on 2026-12-16 for the standalone RNN cell post, `posts/rnn-cell/`,
+now published; step 5 can build on that post instead of repeating it.) When
+the series resumes, new posts follow the section-by-section workflow in
+CLAUDE.md.
 
 | Post | Topic | Folder | Status |
 |---|---|---|---|
 | 1a | Trend and seasonality | `posts/time-series-trend-seasonality/` | published 2026-12-15 |
 | 1b | Autocorrelation and stationarity | `posts/time-series-autocorrelation/` | published 2026-12-15 |
 | 1c | Train/test splits that respect time | `posts/time-series-honest-testing/` | published 2026-12-15 |
-| 2 | Classical baselines | | **next: decide how to split step 2, then plan its first post** |
+| 2 | Classical baselines | | on hold; when resumed: decide how to split step 2, then plan its first post |
 | 3+ | Steps 3–9 | | |

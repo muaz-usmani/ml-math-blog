@@ -79,8 +79,10 @@ assets/screenshots/       images shared across posts
 1. Copy `posts/_template` to `posts/<topic-slug>`.
 2. Draw diagrams: create `posts/<topic-slug>/name.excalidraw.svg` in VS Code;
    it opens in the Excalidraw editor. Reference it in the post like any image.
-3. Preview with live reload: `quarto preview posts/<topic-slug>/index.qmd -M draft-mode:visible`
-   (without `-M draft-mode:visible`, a post still marked `draft: true` previews as a blank page).
+3. Preview with live reload:
+   `quarto preview posts/<topic-slug>/index.qmd --port 4848 --no-browser --no-execute-daemon -M draft-mode:visible`,
+   then open http://localhost:4848/posts/<topic-slug>/. The page reloads on every save.
+   (Without `-M draft-mode:visible`, a post still marked `draft: true` previews as a blank page.)
 4. Set `order:` in the front matter to the next number after the latest post
    (the home page lists posts by it, in reading order).
 5. Remove `draft: true` when it's ready, then `quarto render`; the site is in `_site/`.
