@@ -4,7 +4,6 @@ description: "The same word means different things in different sentences. Atten
 date: 2026-12-17
 order: 6
 categories: [attention]
-draft: true
 ---
 
 ```{python}

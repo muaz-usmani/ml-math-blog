@@ -1,6 +1,6 @@
 # Plan: attention (the centerpiece of the transformer)
 
-Status: plan agreed with the user on 2026-12-17. Writing section by section.
+Status: published 2026-12-17 (all sections approved, flow edits applied).
 Post 1 of the attention series (roadmap: `posts/_series-attention.md`), order 6,
 right after the RNN cell (order 5).
 

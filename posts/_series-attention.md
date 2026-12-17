@@ -71,7 +71,7 @@ series series covers it at its step 7 and links back to these posts.
 
 | Post | Topic | Folder | Status |
 |---|---|---|---|
-| 1 | Attention: score, share, blend | `posts/attention/` | plan agreed 2026-12-17; writing section by section |
+| 1 | Attention: score, share, blend | `posts/attention/` | published 2026-12-17 |
 | 2 | Queries, keys and values | | |
 | 3 | Order | | |
 | 4 | Images | | |
