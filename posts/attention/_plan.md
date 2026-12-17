@@ -128,7 +128,7 @@ Side result used in section 6: "river" gives 87% of its attention to itself
 | 4 | Bank, by hand | The worked example above, as a table; fig 5 shows bank moving in both sentences | The three steps, ready to use | What if the neighbour changes, or the matching gets pickier? | approved 2026-12-17 |
 | 5 | Move the neighbour | Interactive fig 6 plus "things to try" (put the neighbour at (0, 0); turn sharpness to 0; turn it up high; put the neighbour opposite bank) | What if the neighbour changes? | Where does this sit in a real transformer? | approved 2026-12-17 |
 | 6 | Where this lives in a transformer | All words at once: the attention grid (fig 7), no passing along like an RNN. Two honest limits of our simple version, each the next post in the series: river listens 87% to itself (→ post 2, queries/keys/values) and the words' order changes nothing (→ post 3, order). One line each: the rest of the transformer block; the same rule works on any pieces, not just words (→ images, sound) | Where does this sit in a real transformer? | — | approved 2026-12-17 |
-| 7 | Recap | 3–5 bullets | | | not started |
+| 7 | Recap | 3–5 bullets | | | approved 2026-12-17 |
 
 Target: about a 10-minute read. Queries/keys/values, the full formula
 softmax(QKᵀ/√d)V and the √d callout move to post 2.
