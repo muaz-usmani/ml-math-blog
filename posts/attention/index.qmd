@@ -349,8 +349,6 @@ with sketch():
         after_ax.text(lx, ly, f"{w}\n({new[0]:.2f}, {new[1]:.2f})",
                       color=ink[w], fontsize=11, ha=lha, va="bottom")
     plt.tight_layout(); plt.show()
-for w in phrase:
-    print(f"{w:>5}: {words[w]} -> {after[w].round(3)}")
 ```
 
 bank has slid toward river: in this phrase it now means the riverside. The other
@@ -363,3 +361,74 @@ Score, share, blend: that's all of it. Together the three steps are called
 **attention** (more exactly *self*-attention, because the words of a phrase are
 looking at each other). The next section checks bank's new spot with a pencil,
 and then tries the other phrase.
+
+## Bank, by hand
+
+Here are bank's three steps in "the river bank" again, this time with every
+number written out. All you need is a pencil, plus a calculator for $e^2$. Each
+row is one word that bank looks at; bank's own numbers are (1, 1).
+
+| bank looks at | its numbers | 1. score | $e^{\text{score}}$ | 2. share | 3. share × its numbers |
+|---|:-:|:-:|:-:|:-:|:-:|
+| the | (0, 0) | 1×0 + 1×0 = **0** | 1.00 | 1.00 ÷ 15.78 = **0.06** | (0, 0) |
+| river | (2, 0) | 1×2 + 1×0 = **2** | 7.39 | 7.39 ÷ 15.78 = **0.47** | (0.94, 0) |
+| bank | (1, 1) | 1×1 + 1×1 = **2** | 7.39 | 7.39 ÷ 15.78 = **0.47** | (0.47, 0.47) |
+| **total** | | | **15.78** | **1.00** | **(1.41, 0.47)** |
+
+Adding the last column, watery to watery and money-ish to money-ish, gives bank's
+new spot: about **(1.41, 0.47)**. It started at (1, 1), so it became more watery
+and less money-ish. That's the riverside bank. (Without rounding the shares
+along the way, the computer gets 1.405, shown as 1.40 in the figures. The
+difference is just rounding.)
+
+Now the other phrase, "the bank loan". Bank's scores are 0 for "the", 2 for
+itself, and 1×0 + 1×2 = 2 for "loan": **the same three scores**, so the same
+shares, 0.06, 0.47 and 0.47. What changes is what gets blended. Loan's
+numbers are (0, 2) instead of river's (2, 0):
+
+$$
+0.06 \times (0, 0) + 0.47 \times (1, 1) + 0.47 \times (0, 2) = (0.47,\ 1.41)
+$$
+
+*In words: a pinch of "the", about half of bank itself, about half of "loan".*
+
+This time bank becomes more money-ish and less watery. That's the bank that
+lends.
+
+```{python}
+#| label: fig-bank-moves
+#| fig-cap: "The answer to the question from the start. The same word, the same rule, even the same shares: bank moves toward the water in \"the river bank\" and toward money in \"the bank loan\". The open circle is where bank started."
+moves = {"the river bank": attend(["the", "river", "bank"], "bank"),
+         "the bank loan": attend(["the", "bank", "loan"], "bank")}
+with sketch():
+    fig, ax = plt.subplots(figsize=(5.8, 5.2))
+    ax.set_xlim(-0.4, 2.7); ax.set_ylim(-0.4, 2.7); ax.set_aspect("equal")
+    ax.set_xticks([0, 1, 2]); ax.set_yticks([0, 1, 2])
+    ax.set_xlabel("how watery"); ax.set_ylabel("how money-ish")
+    for w in ("the", "river", "loan"):
+        ax.scatter(*words[w], s=140, color=ink[w], zorder=3)
+    ax.text(0.12, -0.25, "the", color=ink["the"], fontsize=14)
+    ax.text(2.0, 0.15, "river", color=ink["river"], fontsize=14, ha="center")
+    ax.text(0.15, 2.0, "loan", color=ink["loan"], fontsize=14, va="center")
+    ax.scatter(*words["bank"], s=140, facecolors="none", edgecolors=ink["bank"], lw=1.8, zorder=3)
+    ax.text(1.1, 1.1, "bank\nat the start", color=ink["bank"], fontsize=11)
+    label_at = {"the river bank": (1.5, 0.6, "left"), "the bank loan": (0.6, 1.5, "right")}
+    for phrase_name, (sh, new) in moves.items():
+        ax.annotate("", xy=new, xytext=words["bank"],
+                    arrowprops=dict(arrowstyle="-|>", lw=2.5, color=ink["bank"],
+                                    mutation_scale=18, shrinkA=7, shrinkB=7))
+        ax.scatter(*new, s=140, color=ink["bank"], zorder=3)
+        x, y, ha = label_at[phrase_name]
+        ax.text(x, y, f"in \"{phrase_name}\"\n({new[0]:.2f}, {new[1]:.2f})",
+                color=ink["bank"], fontsize=11, ha=ha, va="bottom")
+    plt.show()
+```
+
+So that's the answer to the question from the start. Bank's numbers were the
+same in both phrases, and so was the rule. Even the shares came out the same.
+The neighbours alone pulled it to the water side in one phrase and the money
+side in the other.
+
+We picked friendly numbers, though: one helpful neighbour, sitting right on an
+edge of the map. What happens if the neighbour sits somewhere else, or if bank
+gets pickier about whom it listens to?
