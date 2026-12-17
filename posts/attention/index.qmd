@@ -598,3 +598,83 @@ sketchify = (svg) => {
 What you just saw is the whole of attention. Each neighbour pulls bank toward
 itself as hard as it matches, and the sharpness decides how much the best match
 dominates. Which raises the question: is this what a real transformer does?
+
+## Where this lives in a transformer
+
+It is, with two upgrades we'll get to in a moment. The **transformer**, the
+design behind today's chatbots and translation apps, is built around exactly
+this score, share, blend step.
+
+**Every word, all at once.** We followed bank, but every word does its own
+score, share, blend at the same time. Put all their shares in one table, with a
+row for each word doing the looking and a column for each word being looked at,
+and you get the picture people mean when they talk about "attention":
+
+```{python}
+#| label: fig-grid
+#| fig-cap: "Attention in \"the river bank\", every word at once. Each row is one word doing the looking; each square is how much it listens to the word above that column. Each row adds up to 100% (give or take rounding). bank's row is the one we worked out by hand."
+from matplotlib.patches import Rectangle
+phrase = ["the", "river", "bank"]
+grid = np.array([attend(phrase, w)[0] for w in phrase])
+with sketch():
+    fig, ax = plt.subplots(figsize=(5.4, 4.6))
+    ax.imshow(grid, cmap="Oranges", vmin=0, vmax=1.6)     # light enough to read dark text on
+    for i in range(3):
+        for j in range(3):
+            ax.text(j, i, f"{grid[i, j]:.0%}", ha="center", va="center", fontsize=15, color="#1e1e1e")
+    ax.set_xticks(range(3), phrase); ax.set_yticks(range(3), phrase)
+    ax.xaxis.tick_top(); ax.tick_params(length=0, labelsize=14)
+    top_labels = [t.label2 for t in ax.xaxis.get_major_ticks()]
+    for t, w in zip(top_labels + ax.get_yticklabels(), phrase + phrase):
+        t.set_color(ink[w])
+    ax.set_xlabel("listens to", fontsize=13, labelpad=14); ax.xaxis.set_label_position("top")
+    ax.set_ylabel("word doing the looking", fontsize=13)
+    for side in ax.spines.values(): side.set_visible(False)
+    ax.add_patch(Rectangle((-0.5, 1.5), 3, 1, fill=False, ec=ink["bank"], lw=3))
+    plt.show()
+```
+
+Compare this with the [RNN](../rnn-cell/) from the last post. It passed one
+memory along the sentence a word at a time, so news from the first word had to
+survive many steps to reach the last one. Here every word reaches every other
+word in a single step, however far apart they are. And since no row waits for
+another, a computer can work out all the rows at once. Those two things are a
+big part of why transformers replaced RNNs.
+
+**Two things our simple version gets wrong.** First, look at river's row: it
+gives 87% of its attention to *itself*. When a word matches using its own
+numbers, it always matches itself well, so it mostly listens to itself and
+barely changes. That's why river hardly moved in @fig-before-after. Real
+transformers fix this by giving each word three different sets of numbers,
+learned during training: one for *what it's looking for*, one for *what it
+offers to be matched on*, and one for *what it hands over* in the blend.
+They're called the **query**, the **key** and the **value**, and they're the
+subject of the next post.
+
+Second, shuffle the phrase into "bank river the" and run the three steps again.
+bank lands in exactly the same spot, (1.40, 0.47). Nothing in score, share or
+blend knows which word came first, so attention on its own can't tell "dog
+bites man" from "man bites dog". Transformers fix this by mixing each word's
+position into its numbers before attention starts. That's the post after.
+
+**The rest of the machine.** Attention is the centerpiece of a transformer, not
+the whole of it. After its attention step, each word also passes through a
+small neural network of its own, plus a couple of steps that keep the numbers
+well-behaved. That pair of steps, attention and then the small network, is
+repeated layer after layer: 6 times in the original transformer from 2017, and
+many more in today's large models. And the words carry far more than two
+numbers each: 512 in that original transformer.
+
+**Not just words.** Nothing in score, share, blend cares that the pieces are
+words. Any row of pieces will do, as long as each piece is a list of numbers:
+squares cut from a photo, slices of a recording, notes in a melody. Later posts
+in this series follow attention into each of them.
+
+::: {.callout-tip title="In code" collapse="true"}
+In PyTorch, a popular library for neural networks,
+`torch.nn.functional.scaled_dot_product_attention` does score, share, blend for
+every word at once. It expects the query, key and value upgrade from the next
+post, and it adds one extra tweak: the "scaled" in its name divides every
+score by a fixed amount before the share step. That's the sharpness knob from
+the playground, set automatically.
+:::
