@@ -432,3 +432,169 @@ side in the other.
 We picked friendly numbers, though: one helpful neighbour, sitting right on an
 edge of the map. What happens if the neighbour sits somewhere else, or if bank
 gets pickier about whom it listens to?
+
+## Move the neighbour
+
+Now you choose the neighbour. The phrase is "the ___ bank", and the first two
+sliders put the missing word anywhere on the meaning map. The third slider,
+**sharpness**, multiplies every score before the $e^{\text{score}}$ step. At 1
+you get exactly the steps from before; higher makes bank pickier about whom it
+listens to, lower makes it listen to everyone more evenly.
+
+```{python}
+#| label: playground-data
+#| code-summary: "Pass the words' numbers and colours to the playground"
+ojs_define(words_js={w: v.tolist() for w, v in words.items()}, ink_js=ink)
+```
+
+```{ojs}
+//| echo: false
+viewof knobs = Inputs.form({
+  nx: Inputs.range([-1, 2.5], {value: 2, step: 0.1, label: "neighbour: how watery"}),
+  ny: Inputs.range([-1, 2.5], {value: 0, step: 0.1, label: "neighbour: how money-ish"}),
+  k: Inputs.range([0, 3], {value: 1, step: 0.1, label: "sharpness"})
+})
+```
+
+```{ojs}
+//| echo: false
+//| label: fig-playground
+//| fig-cap: "Attention on \"the ___ bank\". Left: the meaning map, with bank's starting spot and where it lands. The faint circles mark river and loan from earlier. Right: how much bank listens to each word."
+{
+  const r = attendJS([knobs.nx, knobs.ny], knobs.k);
+  const box = html`<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end"></div>`;
+  const left = html`<div style="width: 350px">${legend()}</div>`;
+  left.append(sketchify(mapChart(r)));
+  box.append(left, sketchify(shareChart(r)));
+  return box;
+}
+```
+
+```{ojs}
+//| echo: false
+md`${neighbourNote(attendJS([knobs.nx, knobs.ny], knobs.k), knobs.k)}`
+```
+
+Things to try:
+
+- **Move the neighbour to (0, 2).** That's "loan": bank slides to the money side.
+- **Slide sharpness to 0.** Every score becomes 0, so each word gets a third,
+  whatever it means: a plain average.
+- **Move the neighbour to (2.5, 1), then turn sharpness up to 3.** The best
+  match takes nearly all of bank's attention, and bank becomes almost a copy of it.
+- **Move the neighbour to (−1, −1),** the opposite of bank. It gets almost no
+  attention, and bank barely moves. Notice that it never moves *away* from a
+  word: the blend always lands somewhere between the words.
+
+```{ojs}
+//| echo: false
+// Helpers for the playground.
+font = "'Humor Sans', 'Comic Neue', 'Comic Sans MS', cursive"
+pens = ({ink: "#1e1e1e", grey: "#ced4da"})
+
+// Score, share, blend for bank in "the <neighbour> bank", with scores multiplied by k.
+attendJS = (neighbour, k) => {
+  const bank = words_js.bank;
+  const names = ["the", "neighbour", "bank"];
+  const nums = [words_js.the, neighbour, bank];
+  const raw = nums.map(v => v[0] * bank[0] + v[1] * bank[1]);
+  const exps = raw.map(s => Math.exp(k * s));
+  const total = exps.reduce((a, b) => a + b, 0);
+  const shares = exps.map(e => e / total);
+  const blend = [0, 1].map(j => shares.reduce((a, s, i) => a + s * nums[i][j], 0));
+  return {names, nums, raw, shares, blend, bank};
+}
+
+mapChart = (r) => {
+  const lim = [-1.3, 2.8];
+  const [nb, bank, nbr] = [r.blend, r.bank, r.nums[1]];
+  return Plot.plot({
+    width: 350, height: 350, marginLeft: 45, marginBottom: 45, marginTop: 25, marginRight: 15,
+    style: {fontFamily: font, fontSize: "14px", background: "white"},
+    x: {domain: lim, ticks: [-1, 0, 1, 2], tickFormat: d => `${d}`, label: "how watery", labelAnchor: "center", labelArrow: "none"},
+    y: {domain: lim, ticks: [-1, 0, 1, 2], tickFormat: d => `${d}`, label: "how money-ish", labelArrow: "none"},
+    marks: [
+      Plot.ruleY([lim[0]], {stroke: pens.ink, strokeWidth: 2}),
+      Plot.ruleX([lim[0]], {stroke: pens.ink, strokeWidth: 2}),
+      Plot.ruleX([0], {stroke: pens.grey}), Plot.ruleY([0], {stroke: pens.grey}),
+      Plot.dot([words_js.river, words_js.loan], {x: d => d[0], y: d => d[1], r: 7, stroke: pens.grey, strokeWidth: 1.5}),
+      // Landmark names, hidden when the neighbour sits on top of them.
+      Plot.text([["river", ...words_js.river], ["loan", ...words_js.loan]]
+                  .filter(d => Math.hypot(d[1] - nbr[0], d[2] - nbr[1]) > 0.4),
+                {x: d => d[1], y: d => d[2], text: d => d[0], dy: 18, fill: "#adb5bd", fontSize: 12}),
+      Plot.dot([words_js.the], {x: d => d[0], y: d => d[1], r: 7, fill: ink_js.the}),
+      Plot.dot([nbr], {x: d => d[0], y: d => d[1], r: 7, fill: ink_js.river}),
+      Plot.dot([bank], {x: d => d[0], y: d => d[1], r: 7, stroke: ink_js.bank, strokeWidth: 2}),
+      Plot.arrow([[...bank, ...nb]], {x1: d => d[0], y1: d => d[1], x2: d => d[2], y2: d => d[3],
+                 stroke: ink_js.bank, strokeWidth: 2.5, inset: 8}),
+      Plot.dot([nb], {x: d => d[0], y: d => d[1], r: 7, fill: ink_js.bank})
+    ]
+  });
+}
+
+// Which dot is which, above the map (labels on the map itself would collide as things move).
+legend = () => {
+  const item = (mark, colour, text) => `<span style="margin-right: 14px; white-space: nowrap"><span style="color: ${colour}; font-size: 18px">${mark}</span> ${text}</span>`;
+  return html`<div style="font-family: ${font}; font-size: 14px; margin-left: 45px; line-height: 1.6">${[
+    item("●", ink_js.the, "the"), item("●", ink_js.river, "neighbour"),
+    item("○", ink_js.bank, "bank at the start"), item("●", ink_js.bank, "new bank")].join("")}</div>`;
+}
+
+shareChart = (r) => {
+  const colour = {the: ink_js.the, neighbour: ink_js.river, bank: ink_js.bank};
+  const data = r.names.map((n, i) => ({word: n, share: r.shares[i]}));
+  return Plot.plot({
+    width: 250, height: 350, marginLeft: 10, marginBottom: 45, marginTop: 40, marginRight: 10,
+    style: {fontFamily: font, fontSize: "14px", background: "white"},
+    x: {domain: r.names, label: null, padding: 0.3},
+    y: {domain: [0, 1.08], axis: null},
+    marks: [
+      Plot.barY(data, {x: "word", y: "share", fill: d => colour[d.word]}),
+      Plot.ruleY([0], {stroke: pens.ink, strokeWidth: 2}),
+      Plot.text(data, {x: "word", y: "share", text: d => `${Math.round(d.share * 100)}%`, dy: -10, fontSize: 15}),
+      Plot.text(["how much bank listens"], {frameAnchor: "top", dy: -20, fontSize: 14})
+    ]
+  });
+}
+
+// The one-line note under the playground.
+neighbourNote = (r, k) => {
+  const pct = v => `${Math.round(v * 100)}%`;
+  const f = v => v.toFixed(2);
+  const [nb, bank] = [r.blend, r.bank];
+  const lands = `(${f(nb[0])}, ${f(nb[1])})`;
+  if (k === 0)
+    return `With **sharpness 0** every score becomes 0, so bank listens to all three words equally (**33%** each) and lands at their plain average, **${lands}**, whatever the words mean.`;
+  const top = r.shares.indexOf(Math.max(...r.shares));
+  if (r.shares[top] >= 0.9) {
+    const who = ["“the”", "the neighbour", "itself"][top];
+    return `bank gives **${pct(r.shares[top])}** of its attention to ${who}, so the blend is almost a copy of it: bank lands at **${lands}**.`;
+  }
+  if (r.raw[1] < 0)
+    return `The neighbour points away from bank (score ${f(r.raw[1]).replace("-", "−")} before sharpening), so it gets only **${pct(r.shares[1])}** of the attention. bank lands at **${lands}**: it never moves away from a word, only toward the ones it listens to.`;
+  const moves = [];
+  const dx = nb[0] - bank[0], dy = nb[1] - bank[1];
+  if (Math.abs(dx) > 0.05) moves.push(dx > 0 ? "more watery" : "less watery");
+  if (Math.abs(dy) > 0.05) moves.push(dy > 0 ? "more money-ish" : "less money-ish");
+  const change = moves.length ? `: ${moves.join(" and ")} than at the start` : ", hardly moving";
+  return `bank listens **${pct(r.shares[1])}** to the neighbour, **${pct(r.shares[2])}** to itself and **${pct(r.shares[0])}** to “the”, and lands at **${lands}**${change}.`;
+}
+
+// Give an Observable Plot chart the same hand-drawn wobble as the matplotlib figures.
+sketchify = (svg) => {
+  const id = "wobble-" + Math.random().toString(36).slice(2);
+  const ns = "http://www.w3.org/2000/svg";
+  const defs = document.createElementNS(ns, "defs");
+  defs.innerHTML = `<filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>`;
+  svg.prepend(defs);
+  svg.querySelectorAll("path, line, circle").forEach(el => el.setAttribute("filter", `url(#${id})`));
+  return svg;
+}
+```
+
+What you just saw is the whole of attention. Each neighbour pulls bank toward
+itself as hard as it matches, and the sharpness decides how much the best match
+dominates. Which raises the question: is this what a real transformer does?
