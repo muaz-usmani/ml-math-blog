@@ -195,27 +195,52 @@ a negative gives a negative score. On the map, that means:
 
 ```{python}
 #| label: fig-dot
-#| fig-cap: "The score, drawn as arrows from the corner of the map. bank (orange) is the same in all three panels; the grey arrow is the word it looks at. Pointing the same way gives a big score, at right angles gives 0, and pointing opposite ways gives a negative score."
+#| fig-cap: "The score, drawn as arrows from the corner of the map. bank (orange) is the same in all three panels; the grey arrow is the word it looks at. The purple bar is the grey arrow's shadow on bank's line (dotted). Score = shadow length × bank's length (1.41), and a shadow that points backwards counts as negative."
 cases = [("same direction", np.array([2.0, 2.0])),
          ("at right angles", np.array([1.0, -1.0])),
          ("opposite", np.array([-1.0, -1.0]))]
 bank = words["bank"]
+bank_len = np.linalg.norm(bank)               # 1.41
+along = bank / bank_len                       # one step along bank's line
+side = np.array([0.7071, -0.7071]) * 0.22     # nudge the shadow off the line so it stays visible
+shadow_ink = "#9c36b5"
 with sketch():
-    fig, axes = plt.subplots(1, 3, figsize=(10, 3.8))
+    fig, axes = plt.subplots(1, 3, figsize=(10, 4.4))
     for ax, (name, other) in zip(axes, cases):
-        ax.set_xlim(-1.6, 2.6); ax.set_ylim(-1.6, 2.6); ax.set_aspect("equal")
+        ax.set_xlim(-1.7, 2.7); ax.set_ylim(-1.9, 2.7); ax.set_aspect("equal")
         ax.set_xticks([]); ax.set_yticks([])
-        for side in ("left", "bottom"): ax.spines[side].set_visible(False)
+        for edge in ("left", "bottom"): ax.spines[edge].set_visible(False)
         ax.axhline(0, color="#ced4da", lw=1); ax.axvline(0, color="#ced4da", lw=1)
+        ax.plot([-1.6, 2.6], [-1.6, 2.6], ls=":", lw=1.5, color=ink["bank"])   # bank's line
+        shadow = other @ along                # signed length of the shadow
+        foot = shadow * along                 # where the shadow ends
+        if abs(shadow) > 1e-9:
+            ax.plot([other[0], foot[0]], [other[1], foot[1]], ls="--", lw=1.3, color="#868e96")
+            ax.plot([side[0], foot[0] + side[0]], [side[1], foot[1] + side[1]],
+                    lw=6, color=shadow_ink, solid_capstyle="butt")
+        else:
+            ax.scatter(0, 0, s=110, color=shadow_ink, zorder=4)       # no shadow: just a dot
         for v, c in ((other, "#495057"), (bank, ink["bank"])):
             ax.annotate("", xy=v, xytext=(0, 0),
                         arrowprops=dict(arrowstyle="-|>", lw=2.5, color=c, mutation_scale=18))
-        num = lambda v: f"{v:g}" if v >= 0 else f"({v:g})".replace("-", "−")
+        num = lambda v: f"{v:g}" if v >= 0 else f"({v:g})"
         score = bank @ other
         ax.set_title(f"{name}\n1×{num(other[0])} + 1×{num(other[1])} = {score:g}".replace("-", "−"),
                      fontsize=13)
+        shadow_txt = "0" if abs(shadow) < 1e-9 else f"{shadow:.2f}"
+        ax.text(0.5, -0.02, f"shadow {shadow_txt} × bank {bank_len:.2f} = {shadow * bank_len:.0f}"
+                .replace("-", "−"), transform=ax.transAxes, ha="center", va="top",
+                fontsize=12, color=shadow_ink)
     plt.tight_layout(); plt.show()
 ```
+
+You can see the score in the picture, too. Shine a light straight onto bank's
+line and look at the grey arrow's **shadow** (purple). The score is the shadow's
+length times the length of bank's arrow, counted as negative when the shadow
+points backwards. Same direction: a long shadow and a big score. Right angles: no
+shadow at all, and a score of 0. Opposite: a shadow pointing backwards, and a
+negative score. Multiplying matching numbers and adding is just a quick way to
+get the same answer.
 
 The score also grows with the size of the numbers: river at (2, 0) is *very*
 watery, so it scores higher with bank than a mildly watery word would. Bigger
