@@ -6,3 +6,94 @@ order: 7
 categories: [attention]
 draft: true
 ---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup: each word as two numbers, and plain attention from the last post"
+import sys; sys.path.insert(0, "../..")
+import numpy as np
+import matplotlib.pyplot as plt
+from figures.sketch import sketch
+
+# Each word is two numbers: (how much of an animal, how much of a pronoun).
+words = {
+    "cat": np.array([2.0, 0.0]),
+    "ate": np.array([0.0, 0.0]),
+    "it":  np.array([0.0, 2.0]),
+}
+sentence = ["cat", "ate", "it"]
+# One pen colour per word, used in every figure of the post.
+ink = {"cat": "#1971c2", "ate": "#868e96", "it": "#f08c00"}
+
+def plain_attend(who):
+    """Attention from the last post: each word uses its own numbers for everything."""
+    X = np.array([words[w] for w in sentence])
+    scores = X @ words[who]
+    shares = np.exp(scores) / np.exp(scores).sum()
+    return scores, shares, shares @ X
+
+scores, shares, new_it = plain_attend("it")
+print("it's scores with cat, ate, it:", scores)
+print("it's shares:", shares.round(4), " new it:", new_it.round(4))
+```
+
+## A word that needs a stranger
+
+In the [last post](../attention/), a word rebuilt itself from its neighbours in
+three steps: **score** each word by how well it matches (multiply matching
+numbers and add), turn the scores into **shares** that add up to 1, and
+**blend** the words by their shares. That was enough for "bank" to find
+"river". Now try a harder sentence:
+
+> The cat ate because **it** was hungry.
+
+You know at once that "it" is the cat. For a model to know that, "it" has to
+take on the meaning of "cat", which is exactly what attention is for. To keep
+the numbers small, we'll keep only the three words that matter, **cat**, **ate**
+and **it**, and give each one two numbers: how much of an *animal* it is, and
+how much of a *pronoun* (a stand-in word like "it", "she" or "they").
+
+| word | animal | pronoun |
+|---|:-:|:-:|
+| cat | 2 | 0 |
+| ate | 0 | 0 |
+| it | 0 | 2 |
+
+Now run the last post's attention for "it". Its scores are 2×0 + 0×2 = **0**
+with "cat", **0** with "ate", and 0×0 + 2×2 = **4** with itself. After the
+share step, that's 2%, 2% and 96%:
+
+```{python}
+#| label: fig-stuck
+#| fig-cap: "Left: the new meaning map. \"it\" and \"cat\" point at right angles, so their score is 0, while \"it\" matches itself perfectly. Right: with the last post's attention, \"it\" gives almost all of its attention to itself."
+with sketch():
+    fig, (map_ax, bar_ax) = plt.subplots(1, 2, figsize=(10, 4.4), gridspec_kw={"width_ratios": [1, 1.1]})
+    map_ax.set_xlim(-0.4, 2.7); map_ax.set_ylim(-0.4, 2.7); map_ax.set_aspect("equal")
+    map_ax.set_xticks([0, 1, 2]); map_ax.set_yticks([0, 1, 2])
+    map_ax.set_xlabel("animal"); map_ax.set_ylabel("pronoun")
+    for w in ("cat", "it"):
+        map_ax.annotate("", xy=words[w], xytext=(0, 0),
+                        arrowprops=dict(arrowstyle="-|>", lw=2.5, color=ink[w], mutation_scale=18))
+    map_ax.scatter(*words["ate"], s=140, color=ink["ate"], zorder=3)
+    map_ax.text(2.0, 0.15, "cat", color=ink["cat"], fontsize=14, ha="center")
+    map_ax.text(0.15, 2.0, "it", color=ink["it"], fontsize=14, va="center")
+    map_ax.text(0.12, -0.28, "ate", color=ink["ate"], fontsize=14)
+    map_ax.plot([0.25, 0.25, 0], [0, 0.25, 0.25], color="#495057", lw=1.2)   # right-angle mark
+    bar_ax.bar(sentence, shares, color=[ink[w] for w in sentence], width=0.6)
+    for i, v in enumerate(shares):
+        bar_ax.text(i, v, f"{v:.0%}", ha="center", va="bottom", fontsize=13)
+    bar_ax.set_ylim(0, 1.15); bar_ax.set_yticks([])
+    bar_ax.set_title("how much \"it\" listens to each word", fontsize=13)
+    plt.tight_layout(); plt.show()
+```
+
+That's useless. After the blend, "it" lands at about (0.04, 1.93): still almost
+pure pronoun, with barely a trace of "cat". The problem isn't the numbers we
+picked. It's how the score works. The score measures how *alike* two words are,
+and "it" and "cat" aren't alike at all: one is an animal, the other a stand-in
+word. On the map they point at right angles, which in the last post meant a
+score of 0. Meanwhile, every word is perfectly alike with itself.
+
+But "it" doesn't need a word that's *like* it. It needs the word it *stands
+for*, which here is the very word that's nothing like it. So the question for
+this post is: **how can "it" find a word it has nothing in common with?**
