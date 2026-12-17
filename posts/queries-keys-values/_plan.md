@@ -1,6 +1,6 @@
 # Plan: queries, keys and values
 
-Status: draft plan, waiting for the user's review (2026-12-17).
+Status: plan agreed with the user on 2026-12-17. Writing section by section.
 Post 2 of the attention series (roadmap: `posts/_series-attention.md`), order 7.
 Builds directly on post 1, `posts/attention/` (score, share, blend).
 
