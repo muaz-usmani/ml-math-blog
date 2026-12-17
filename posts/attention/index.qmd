@@ -6,3 +6,86 @@ order: 6
 categories: [attention]
 draft: true
 ---
+
+```{python}
+#| label: setup
+#| code-summary: "Setup: each word as two numbers"
+import sys; sys.path.insert(0, "../..")
+import numpy as np
+import matplotlib.pyplot as plt
+from figures.sketch import sketch
+
+# Each word is two numbers: (how watery, how money-ish).
+words = {
+    "the":   np.array([0.0, 0.0]),
+    "river": np.array([2.0, 0.0]),
+    "loan":  np.array([0.0, 2.0]),
+    "bank":  np.array([1.0, 1.0]),
+}
+# One pen colour per word, used in every figure of the post.
+ink = {"the": "#868e96", "river": "#1971c2", "loan": "#2f9e44", "bank": "#f08c00"}
+for w, v in words.items():
+    print(f"{w:>5}: watery {v[0]:.0f}, money-ish {v[1]:.0f}")
+```
+
+## One word, two meanings
+
+Read these two short phrases:
+
+- the river **bank**
+- the **bank** loan
+
+You knew at once that the first bank is the muddy edge of a river and the second
+is a place that lends money. Nobody told you. The word is spelled the same both
+times; you worked out its meaning from the word next to it.
+
+A computer finds this harder. Before a model can do anything with words, it
+turns each word into a short list of numbers, and a word gets **the same list
+every time it appears**. Real models use hundreds of numbers per word, learned
+from huge amounts of text. We'll use just two, so we can draw them: how
+*watery* a word is, and how *money-ish* it is.
+
+| word | how watery | how money-ish |
+|---|:-:|:-:|
+| the | 0 | 0 |
+| river | 2 | 0 |
+| loan | 0 | 2 |
+| bank | 1 | 1 |
+
+Read the two numbers as a spot on a map: across for watery, up for money-ish.
+Words with similar meanings sit close together. Call it the **meaning map**.
+
+```{python}
+#| label: fig-map
+#| fig-cap: "The meaning map. Each word sits at its two numbers. \"bank\" sits halfway between water and money, at the same spot in both phrases. It should slide toward \"river\" in one phrase and toward \"loan\" in the other."
+with sketch():
+    fig, ax = plt.subplots(figsize=(5.6, 5.0))
+    ax.set_xlim(-0.4, 2.7); ax.set_ylim(-0.4, 2.7); ax.set_aspect("equal")
+    ax.set_xticks([0, 1, 2]); ax.set_yticks([0, 1, 2])
+    ax.set_xlabel("how watery"); ax.set_ylabel("how money-ish")
+    for w, (x, y) in words.items():
+        ax.scatter(x, y, s=140, color=ink[w], zorder=3)
+    ax.text(0.12, -0.25, "the", color=ink["the"], fontsize=14)
+    ax.text(2.0, 0.15, "river", color=ink["river"], fontsize=14, ha="center")
+    ax.text(0.15, 2.0, "loan", color=ink["loan"], fontsize=14, va="center")
+    ax.text(1.12, 1.08, "bank", color=ink["bank"], fontsize=14)
+    hint = dict(arrowstyle="-|>", lw=1.8, ls="--", color=ink["bank"], mutation_scale=16)
+    ax.annotate("", xy=(1.6, 0.4), xytext=(1.08, 0.92), arrowprops=hint)
+    ax.annotate("", xy=(0.4, 1.6), xytext=(0.92, 1.08), arrowprops=hint)
+    ax.text(1.65, 0.55, "in \"the river bank\"?", color=ink["bank"], fontsize=11)
+    ax.text(0.45, 1.75, "in \"the bank loan\"?", color=ink["bank"], fontsize=11)
+    plt.show()
+```
+
+"bank" is stuck in the middle, at (1, 1): a bit of water, a bit of money. Its
+numbers were fixed before the model ever saw the sentence, so it sits in the
+same spot in both phrases. To mean the riverside in the first phrase, it should
+slide toward "river". In the second, it should slide toward "loan".
+
+The [RNN cell](../rnn-cell/) from the last post can't do this well. It reads
+left to right, keeping one running memory, so when it reaches "bank" in "the
+bank loan" it hasn't read "loan" yet. We need something more direct.
+
+So here is the question for the rest of this post: **how can "bank" move on the
+map, depending on which words are around it**, using nothing but arithmetic on
+the numbers in that table?
