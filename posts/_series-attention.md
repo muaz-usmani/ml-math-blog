@@ -4,7 +4,7 @@ The single source of truth for this series. Read it before planning the next
 post, and update the status table after each post is agreed or published.
 The leading `_` keeps this file off the website.
 
-**Status of this roadmap: draft proposal (2026-12-17), waiting for the user's review.**
+**Status of this roadmap: agreed with the user on 2026-12-17.**
 
 ## Goal
 
@@ -43,11 +43,10 @@ series' first example.
 5. **Sound and music.** A melody as a row of notes; attention finds the
    repeated phrase from bars earlier (Music Transformer). Sound as slices of a
    spectrogram (Whisper). Possibly two posts; decide when the step comes up.
-6. **Time series.** See "Overlap with the time series series" below.
-7. **Mixing kinds of data, part 1: cross-attention.** The queries come from
+6. **Mixing kinds of data, part 1: cross-attention.** The queries come from
    one kind of data and the keys and values from another: text looking at an
    image (captioning, text-to-image), text looking at sound (Whisper's decoder).
-8. **Mixing kinds of data, part 2: one shared meaning map.** Put pictures and
+7. **Mixing kinds of data, part 2: one shared meaning map.** Put pictures and
    sentences on the same map (CLIP), then feed image patches to a language
    model as if they were words.
 
@@ -57,13 +56,9 @@ A step becomes more than one post when it holds more than one idea (see
 ## Overlap with the time series series
 
 Step 7 of `posts/_series-time-series.md` is "Transformers for time series"
-(Informer, PatchTST, why simple linear models sometimes win). That series is
-on hold. To avoid writing the same post twice, the user picks one of these:
-
-- (a) Leave time series out of this series; the time series series covers it
-  later and links back here.
-- (b) Write it here as step 6; the time series series then links to it
-  instead of repeating it.
+(Informer, PatchTST, why simple linear models sometimes win).
+**Decided (2026-12-17): time series is left out of this series.** The time
+series series covers it at its step 7 and links back to these posts.
 
 ## Decisions so far
 
@@ -76,11 +71,10 @@ on hold. To avoid writing the same post twice, the user picks one of these:
 
 | Post | Topic | Folder | Status |
 |---|---|---|---|
-| 1 | Attention: score, share, blend | `posts/attention/` | plan drafted, waiting for review |
+| 1 | Attention: score, share, blend | `posts/attention/` | plan agreed 2026-12-17; writing section by section |
 | 2 | Queries, keys and values | | |
 | 3 | Order | | |
 | 4 | Images | | |
 | 5 | Sound and music | | |
-| 6 | Time series | | depends on the overlap decision |
-| 7 | Cross-attention | | |
-| 8 | One shared meaning map | | |
+| 6 | Cross-attention | | |
+| 7 | One shared meaning map | | |

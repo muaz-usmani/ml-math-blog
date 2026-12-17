@@ -37,6 +37,10 @@ A step becomes more than one post when it holds more than one idea (see
   luck (AR(1), 0.5) on purpose, so post 1b has real autocorrelation to find.
   A real dataset may be added when the neural network steps start.
 - Posts in the series use `categories: [time-series]`.
+- Step 7 (transformers for time series) builds on the attention series
+  (`posts/_series-attention.md`, decided 2026-12-17): that series leaves time
+  series out, so step 7 covers it here and links back to the attention posts
+  instead of re-explaining attention.
 
 ## Status
 
