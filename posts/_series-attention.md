@@ -72,7 +72,7 @@ series series covers it at its step 7 and links back to these posts.
 | Post | Topic | Folder | Status |
 |---|---|---|---|
 | 1 | Attention: score, share, blend | `posts/attention/` | published 2026-12-17 |
-| 2 | Queries, keys and values | | |
+| 2 | Queries, keys and values | `posts/queries-keys-values/` | plan drafted 2026-12-17, waiting for review |
 | 3 | Order | | |
 | 4 | Images | | |
 | 5 | Sound and music | | |

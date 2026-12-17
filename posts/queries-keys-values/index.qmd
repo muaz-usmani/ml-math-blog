@@ -1,0 +1,8 @@
+---
+title: "Queries, keys and values: why a word needs three versions of itself"
+description: "In plain attention, a word can only find words like itself. Give each word a question to ask, a label to wear and a gift to hand over, and \"it\" can finally find \"cat\"."
+date: 2026-12-17
+order: 7
+categories: [attention]
+draft: true
+---
