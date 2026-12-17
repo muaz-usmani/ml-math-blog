@@ -178,3 +178,137 @@ choose it ourselves, so you can see every number.
 
 But a word is still just two numbers. **How do you make three different
 versions out of the same two numbers?**
+
+## Three recipes
+
+Each version is made from the word's own two numbers by a **recipe**: two short
+sums, one for each new number. Here's the recipe for the query:
+
+> query's first number = **0** × animal + **1** × pronoun\
+> query's second number = **0** × animal + **0** × pronoun
+
+The four bold numbers are the recipe's **dials**. Change them and you get a
+different recipe. To read this one, remember how a score works: the query's
+first number gets multiplied with every key's first number, which is
+animal-ness. So this recipe puts a word's pronoun-ness in the slot that's
+matched against animals. In words: *the more of a pronoun I am, the harder I
+look for animals.*
+
+Run it on "it" = (0, 2): the first number is 0×0 + 1×2 = 2, the second is
+0×0 + 0×2 = 0. So "it"'s query is **(2, 0)**. "cat" and "ate" have no
+pronoun-ness, so their queries come out as (0, 0): they aren't looking for
+anything.
+
+The recipes for the key and the value have the dials 1, 0 for the first number
+and 0, 1 for the second, so they simply copy the word's own numbers: "cat"'s key
+and value are both (2, 0). We chose that to keep the post about one change, the
+query. In a real model all three recipes are learned, and the key and value
+usually differ too, because what makes a word easy to find needn't be what it
+should hand over. A real word also has hundreds of numbers, so each recipe has
+tens of thousands of dials, but every new number is still a sum like these.
+
+```{python}
+#| label: recipes
+#| code-summary: "The three recipes, written as grids of dials"
+# Row 1 holds the dials for the first new number, row 2 for the second.
+query_dials = np.array([[0.0, 1.0],    # first  = 0 × animal + 1 × pronoun
+                        [0.0, 0.0]])   # second = 0 × animal + 0 × pronoun
+key_dials   = np.eye(2)                # copy the word's own numbers
+value_dials = np.eye(2)
+
+query = {w: query_dials @ words[w] for w in sentence}
+key   = {w: key_dials   @ words[w] for w in sentence}
+value = {w: value_dials @ words[w] for w in sentence}
+for w in sentence:
+    print(f"{w:>3}: query {query[w]}  key {key[w]}  value {value[w]}")
+```
+
+With three versions, the three steps from the last post change only in which
+version they use:
+
+1. **Score:** the asking word's *query* against each word's *key* (multiply
+   matching numbers and add).
+2. **Share:** exactly as before.
+3. **Blend:** the words' *values*, weighted by their shares.
+
+Here's what the new score step looks like on the map, with the shadows from the
+last post:
+
+```{python}
+#| label: fig-query-key
+#| fig-cap: "\"it\"'s query (dashed orange) against two keys. Left: \"cat\"'s key (thick blue) points the same way, so the query casts its whole length as a shadow (purple) on the key's line, and the score is 2 × 2 = 4. Right: \"it\"'s own key (thick orange) is at right angles to its query: no shadow, score 0."
+shadow_ink = "#9c36b5"
+q = query["it"]
+with sketch():
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.4))
+    for ax, other in zip(axes, ["cat", "it"]):
+        k = key[other]
+        ax.set_xlim(-0.5, 2.8); ax.set_ylim(-0.7, 2.6); ax.set_aspect("equal")
+        ax.set_xticks([0, 1, 2]); ax.set_yticks([0, 1, 2])
+        ax.set_xlabel("animal"); ax.set_ylabel("pronoun")
+        along = k / np.linalg.norm(k)
+        shadow = q @ along                       # signed length of the query's shadow
+        if shadow > 1e-9:
+            ax.plot([0, shadow * along[0]], [-0.3, shadow * along[1] - 0.3],
+                    lw=6, color=shadow_ink, solid_capstyle="butt")
+        else:
+            ax.scatter(0, 0, s=110, color=shadow_ink, zorder=4)
+        # the key is drawn thick, so it still shows where the query lies on top of it
+        ax.annotate("", xy=k, xytext=(0, 0),
+                    arrowprops=dict(arrowstyle="-|>", lw=7, color=ink[other], mutation_scale=26, alpha=0.55))
+        ax.annotate("", xy=q, xytext=(0, 0),
+                    arrowprops=dict(arrowstyle="-|>", lw=2.5, ls="--", color=ink["it"], mutation_scale=18))
+        ax.text(q[0], q[1] + 0.2, "\"it\" query", color=ink["it"], fontsize=12, ha="center")
+        if other == "cat":
+            ax.text(0.7, 0.2, "\"cat\" key", color=ink["cat"], fontsize=12, ha="center")
+            ax.text(1.0, -0.6, "shadow", color=shadow_ink, fontsize=12, ha="center")
+        else:
+            ax.text(k[0] + 0.12, k[1], "\"it\" key", color=ink["it"], fontsize=12, va="center")
+        score = q @ k
+        shadow_txt = "0" if shadow < 1e-9 else f"{shadow:g}"
+        ax.set_title(f"query · \"{other}\" key = {score:g}\n"
+                     f"shadow {shadow_txt} × key {np.linalg.norm(k):g} = {score:g}",
+                     fontsize=12, color="#1e1e1e")
+    plt.tight_layout(); plt.show()
+```
+
+This is the whole trick. With the last post's attention, "it" asked with its
+own numbers, which point straight up the pronoun axis, so the biggest shadow
+fell on itself. Its query points along the animal axis instead, right where
+"cat"'s key is. Same multiply-and-add, same shadows, but the question has
+turned away from "it" and toward "cat".
+
+There's one more tweak, and it's the last piece of the real thing. Before the
+share step, every score is divided by $\sqrt{d}$, where $d$ is how many numbers
+each query and key has. Here $d = 2$, so we divide by $\sqrt{2} \approx 1.41$.
+It's the last post's sharpness knob, turned down a little and set
+automatically. The reason is size: a score adds up one product per number, so
+with hundreds of numbers per word the scores get big, and big scores make the
+share step too sharp. One word grabs nearly all the attention and the rest are
+drowned out. Dividing by $\sqrt{d}$ keeps the scores at about the same size, however
+many numbers each word has.
+
+::: {.callout-tip title="Why √d, and not d?" collapse="true"}
+A score with $d$ numbers adds up $d$ products. If they were all positive, the
+total would grow in step with $d$. But in a real model they're a mix of positive
+and negative, and they partly cancel. Try it with coins: add up 100 random +1s
+and −1s.
+
+```{python}
+#| label: coin-sum
+#| code-summary: "How big is a sum of 100 random +1s and −1s?"
+from math import comb
+n = 100
+# The sum is between −10 and +10 when 45 to 55 of the 100 coins come up +1.
+p = sum(comb(n, heads) for heads in range(45, 56)) / 2**n
+print(f"chance the sum lands between −10 and +10: {p:.0%}")
+```
+
+You'd never get anywhere near 100. Most of the time (73%) the total lands
+between −10 and +10, and $\sqrt{100} = 10$. So a sum of $d$ mixed products
+typically grows like $\sqrt{d}$, and dividing by $\sqrt{d}$ cancels exactly
+that growth. Dividing by $d$ would shrink big models' scores far too much, and
+every word would get about the same share.
+:::
+
+The recipes are set and the tweak is in place. Time to run them on "it".
