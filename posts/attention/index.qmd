@@ -26,6 +26,17 @@ words = {
 ink = {"the": "#868e96", "river": "#1971c2", "loan": "#2f9e44", "bank": "#f08c00"}
 for w, v in words.items():
     print(f"{w:>5}: watery {v[0]:.0f}, money-ish {v[1]:.0f}")
+
+def attend(sentence, who):
+    """How much `who` listens to each word of `sentence`, and its new numbers.
+    Score = multiply matching numbers and add; share = e^score / total; blend."""
+    X = np.array([words[w] for w in sentence])
+    scores = X @ words[who]
+    shares = np.exp(scores) / np.exp(scores).sum()
+    return shares, shares @ X
+
+shares, new_bank = attend(["the", "river", "bank"], "bank")
+print("bank listens to the, river, bank:", shares.round(3))
 ```
 
 ## One word, two meanings
@@ -89,3 +100,67 @@ bank loan" it hasn't read "loan" yet. We need something more direct.
 So here is the question for the rest of this post: **how can "bank" move on the
 map, depending on which words are around it**, using nothing but arithmetic on
 the numbers in that table?
+
+## Look around, then blend
+
+Here's the whole trick, before any numbers. Take one word, say "bank" in "the
+river bank". Let it **look at every word in the phrase**, itself included, and
+ask of each one: *how much do you match me?* It **listens more to the words
+that match it** and less to the ones that don't. Then it **becomes a blend** of
+what it heard: mostly the words it listened to most, a pinch of the rest.
+
+"river" shares bank's wateriness, so bank listens to it a lot. "the" has nothing
+in common with bank, so bank barely listens to it. Bank also listens to itself,
+so it doesn't forget what it was. The blend comes out mostly "river" and "bank",
+and that pulls bank toward the water side of the map.
+
+```{python}
+#| label: fig-listen
+#| fig-cap: "\"bank\" listens to every word in the phrase, itself included, and becomes a blend of them. The thickness of each arrow is how much it listens. Those thicknesses are the real amounts we'll work out by hand in a moment."
+from matplotlib.patches import FancyBboxPatch
+with sketch():
+    fig, ax = plt.subplots(figsize=(7.5, 3.8))
+    ax.set_xlim(-0.9, 6.9); ax.set_ylim(-0.3, 3.1); ax.set_aspect("equal"); ax.axis("off")
+    phrase = ["the", "river", "bank"]
+    for i, (w, share) in enumerate(zip(phrase, shares)):
+        x = [0, 3, 6][i]
+        ax.add_patch(FancyBboxPatch((x - 0.55, 2.2), 1.1, 0.6, boxstyle="round,pad=0.06",
+                                    fc="white", ec=ink[w], lw=2))
+        ax.text(x, 2.5, w, ha="center", va="center", fontsize=15, color=ink[w])
+        ax.annotate("", xy=(3 + 0.25 * (i - 1), 0.75), xytext=(x, 2.1),
+                    arrowprops=dict(arrowstyle="-|>", color=ink[w], lw=1.5 + 14 * share,
+                                    mutation_scale=14 + 20 * share))
+        label = "a little" if share < 0.2 else "a lot"
+        lx, ly = [(0.8, 1.0), (3.6, 1.45), (5.2, 1.0)][i]
+        ax.text(lx, ly, label, ha="center", fontsize=12, color=ink[w])
+    ax.add_patch(FancyBboxPatch((1.9, -0.05), 2.2, 0.7, boxstyle="round,pad=0.08",
+                                fc="#fff3bf", ec=ink["bank"], lw=2))
+    ax.text(3, 0.3, "new \"bank\"", ha="center", va="center", fontsize=15, color=ink["bank"])
+    plt.show()
+```
+
+An everyday picture of the same thing: you're at a party with several
+conversations going on around you. You hear all of them, but you tune in to the
+ones about things you care about, and what you walk away with is a mix,
+weighted by how closely you were listening.
+
+The party picture breaks in two places, and both matter later:
+
+- At a party you can shut a conversation out completely. Attention never does:
+  every word gets at least a little of bank's attention, even "the".
+- At a party, "things you care about" can be anything. Here, "matches" has a
+  narrow meaning that comes straight from the numbers: words whose numbers are
+  alike match well.
+
+And bank isn't special. **Every word in the phrase does the same thing at the
+same time**: "river" and "the" also look around and become blends. We'll follow
+bank because it's the word that needs it.
+
+::: {.callout-note title="In plain words"}
+Each word looks at all the words around it, listens most to the ones that match
+it, and becomes a blend of them.
+:::
+
+That leaves two things to pin down with numbers. How do we measure **how well
+two words match**? And how do we turn those matches into **how much to
+listen**, so that the listening adds up to exactly one whole blend?
