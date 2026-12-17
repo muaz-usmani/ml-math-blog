@@ -1,8 +1,8 @@
 # Plan: attention (the centerpiece of the transformer)
 
 Status: draft plan, waiting for the user's review (2026-12-17).
-A standalone post, order 6, right after the RNN cell (order 5). Not part of the
-time series series.
+Post 1 of the attention series (roadmap: `posts/_series-attention.md`), order 6,
+right after the RNN cell (order 5).
 
 ## The one sentence
 
@@ -59,7 +59,8 @@ one sentence and near "loan" in the other?
 Simplification, stated in the post: in the main text each word uses its own
 two numbers for everything (matching and blending). Real transformers first
 turn each word into three different versions (query, key, value). Section 6
-explains why, using a weakness the reader has already seen in the numbers.
+names this weakness, using numbers the reader has already seen; post 2 of the
+series fixes it.
 
 ## Visuals
 
@@ -108,14 +109,13 @@ Side result used in section 6: "river" gives 87% of its attention to itself
 ## Left out on purpose
 
 - How the dials (query, key, value) are learned: training.
-- Multi-head attention: one line in section 6.
-- Word order / positional encoding: one honest line (attention by itself
-  doesn't know which word came first; transformers add that separately).
+- Queries, keys, values and multi-head attention: post 2.
+- Word order / positional encoding: one honest line, then post 3.
 - Masking (words not looking ahead).
 - The rest of the transformer block: feed-forward layer, residual connections,
   layer normalisation. One line saying they exist.
-- Why divide by √d: one line in section 6 plus a collapsible callout (it's the
-  same as the "sharpness" knob from the playground).
+- Why divide by √d: post 2 (it's the same as the "sharpness" knob from the
+  playground here).
 - How words get their numbers in the first place (embeddings): one line.
 
 ## Outline
@@ -127,8 +127,8 @@ Side result used in section 6: "river" gives 87% of its attention to itself
 | 3 | Score, share, blend | The three steps as math: match score (dot product, fig 3), shares via eˣ and dividing by the total (softmax, fig 4), weighted blend. One plain-words line after each equation | How do we measure a match with numbers? | Let's run it on bank | not started |
 | 4 | Bank, by hand | The worked example above, as a table; fig 5 shows bank moving in both sentences | The three steps, ready to use | What if the neighbour changes, or the matching gets pickier? | not started |
 | 5 | Move the neighbour | Interactive fig 6 plus "things to try" (put the neighbour at (0, 0); turn sharpness to 0; turn it up high; put the neighbour opposite bank) | What if the neighbour changes? | Where does this sit in a real transformer? | not started |
-| 6 | Where this lives in a transformer | All words at once: the attention grid (fig 7), no passing along like an RNN. The weakness in our simple version (river listens 87% to itself) → why each word gets three learned versions: query (what I'm looking for), key (what I match on), value (what I hand over). The real formula softmax(QKᵀ/√d)V mapped onto score, share, blend. One line each: many heads, positions, the rest of the block. Callout: why √d | Where does this sit in a real transformer? | — | not started |
+| 6 | Where this lives in a transformer | All words at once: the attention grid (fig 7), no passing along like an RNN. Two honest limits of our simple version, each the next post in the series: river listens 87% to itself (→ post 2, queries/keys/values) and the words' order changes nothing (→ post 3, order). One line each: the rest of the transformer block; the same rule works on any pieces, not just words (→ images, sound) | Where does this sit in a real transformer? | — | not started |
 | 7 | Recap | 3–5 bullets | | | not started |
 
-Target: about a 10-minute read. If section 6 gets long, queries/keys/values
-could become their own post (to discuss with the user).
+Target: about a 10-minute read. Queries/keys/values, the full formula
+softmax(QKᵀ/√d)V and the √d callout move to post 2.

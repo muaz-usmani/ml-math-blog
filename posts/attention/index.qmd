@@ -3,6 +3,6 @@ title: "Attention: how a word borrows meaning from its neighbours"
 description: "The same word means different things in different sentences. Attention is the small rule that lets each word look at the others and take on their meaning: score, share, blend."
 date: 2026-12-17
 order: 6
-categories: [neural-networks]
+categories: [attention]
 draft: true
 ---

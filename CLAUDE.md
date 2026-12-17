@@ -17,6 +17,7 @@ Curious people who know high-school algebra but not linear algebra or calculus n
 
 ## Series
 
+- **Attention, and how it spread to other kinds of data** (images, sound, music, mixing them): roadmap in `posts/_series-attention.md` (draft, 2026-12-17). Read it before planning any post in the series, and update its status table after each post is agreed or published.
 - **Time series modeling: on hold** (user's decision, 2026-12-17). Roadmap, decisions and status are in `posts/_series-time-series.md`. Do not plan or suggest the next post in the series until the user resumes it; when they do, read that file first and update its status table after each post is agreed or published.
 
 ## Workflow for a new post
