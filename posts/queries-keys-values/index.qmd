@@ -100,8 +100,8 @@ this post is: **how can "it" find a word it has nothing in common with?**
 
 ## A question, a label and a gift
 
-Look again at what a word's two numbers had to do in the last post. They did
-three jobs at once:
+Look again at the attention we just ran for "it" (the last post's version).
+Its two numbers did three jobs at once:
 
 1. **Asking.** When "it" rebuilds itself, every other word is scored against
    "it"'s numbers. They are, in effect, its question: *who should I listen to?*
